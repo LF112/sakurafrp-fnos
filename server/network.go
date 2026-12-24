@@ -31,6 +31,7 @@ type tunnel struct {
 	Locks   struct {
 		Edit    bool `json:"edit"`
 		Migrate bool `json:"migrate"`
+		Delete  bool `json:"delete"`
 	} `json:"locks"`
 }
 
@@ -77,7 +78,7 @@ func sakura(ctx context.Context, token, path string, form url.Values, dst interf
 	if res.StatusCode == http.StatusNoContent && dst == nil {
 		return nil
 	}
-	if res.StatusCode != 200 {
+	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusCreated {
 		var msg struct{ Msg string }
 		json.NewDecoder(res.Body).Decode(&msg)
 		return fmt.Errorf("SakuraFrp (%d) %s", res.StatusCode, strings.ReplaceAll(msg.Msg, token, "***"))
@@ -135,23 +136,27 @@ func (m *manager) handleTunnel(w http.ResponseWriter, r *http.Request) {
 	}
 	m.Lock()
 	defer m.Unlock()
-	err := m.updateConfig(func(raw map[string]json.RawMessage) error {
+	respond(w, true, m.setAutoStart(body.ID, body.Enabled))
+}
+
+// 调用方持有管理锁，启动器退出后再修改自启清单
+func (m *manager) setAutoStart(id int, enabled bool) error {
+	return m.updateConfig(func(raw map[string]json.RawMessage) error {
 		var ids []int
 		if data, ok := raw["auto_start_tunnels"]; ok {
 			if err := json.Unmarshal(data, &ids); err != nil {
 				return err
 			}
 		}
-		if body.Enabled && !slices.Contains(ids, body.ID) {
-			ids = append(ids, body.ID)
+		if enabled && !slices.Contains(ids, id) {
+			ids = append(ids, id)
 		}
-		if !body.Enabled {
-			ids = slices.DeleteFunc(ids, func(id int) bool { return id == body.ID })
+		if !enabled {
+			ids = slices.DeleteFunc(ids, func(current int) bool { return current == id })
 		}
 		raw["auto_start_tunnels"], _ = json.Marshal(ids)
 		return nil
 	})
-	respond(w, true, err)
 }
 
 // 每次写入前读取目标隧道的锁定状态及完整参数

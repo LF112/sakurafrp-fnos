@@ -9,13 +9,95 @@ import (
 	"strings"
 )
 
-// 空字符串可清除备注或参数，未提交的字段保持原值
-type tunnelEdit struct {
-	ID      int     `json:"id"`
+// 创建和编辑共用转发配置，编辑时用空字符串清除备注或参数
+type tunnelFields struct {
 	Note    *string `json:"note"`
 	IP      *string `json:"local_ip"`
 	Port    *int    `json:"local_port"`
 	Options *string `json:"options"`
+}
+
+type tunnelCreate struct {
+	Name   string `json:"name"`
+	Type   string `json:"type"`
+	Node   *int   `json:"node"`
+	Remote string `json:"remote"`
+	tunnelFields
+}
+
+// 创建只写入云端，由用户在列表中选择是否在本机运行
+func (m *manager) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
+	var body tunnelCreate
+	if !decode(w, r, &body) {
+		return
+	}
+	form, err := body.form()
+	if err != nil {
+		respond(w, nil, err)
+		return
+	}
+	cfg, err := readSettings()
+	if err != nil {
+		respond(w, nil, err)
+		return
+	}
+	var result struct {
+		ID     int    `json:"id"`
+		Name   string `json:"name"`
+		Remote string `json:"remote"`
+	}
+	err = sakura(r.Context(), cfg.Token, "tunnels", form, &result)
+	respond(w, result, err)
+}
+
+// HTTP(S) 使用绑定域名，端口留空时由平台分配
+func (body tunnelCreate) form() (url.Values, error) {
+	name := strings.TrimSpace(body.Name)
+	if name == "" {
+		return nil, errors.New("请填写隧道名称")
+	}
+	if body.Node == nil || *body.Node < 0 {
+		return nil, errors.New("请选择节点")
+	}
+	form := url.Values{"name": {name}, "node": {strconv.Itoa(*body.Node)}, "type": {body.Type}}
+	remote := strings.TrimSpace(body.Remote)
+	switch body.Type {
+	case "http", "https":
+		domains := strings.Split(strings.ToLower(remote), ",")
+		if len(domains) > 3 {
+			return nil, errors.New("最多绑定 3 个域名")
+		}
+		for i, domain := range domains {
+			domains[i] = strings.TrimSpace(domain)
+			if !domainPattern.MatchString(domains[i]) {
+				return nil, errors.New("请填写有效的绑定域名，多个域名用英文逗号分隔")
+			}
+		}
+		form.Set("remote", strings.Join(domains, ","))
+	case "tcp", "udp", "etcp", "eudp":
+		if remote != "" {
+			port, err := strconv.Atoi(remote)
+			if err != nil || port < 1 || port > 65535 {
+				return nil, errors.New("公网端口应在 1 至 65535 之间")
+			}
+			form.Set("remote", strconv.Itoa(port))
+		}
+	case "wol":
+		if remote != "" {
+			return nil, errors.New("WOL 隧道没有公网端口")
+		}
+	default:
+		return nil, errors.New("不支持的隧道协议")
+	}
+	if body.Type != "wol" && (body.IP == nil || body.Port == nil) {
+		return nil, errors.New("请填写本地地址和端口")
+	}
+	return form, body.fill(form, body.Type, "")
+}
+
+type tunnelEdit struct {
+	ID int `json:"id"`
+	tunnelFields
 }
 
 // 仅提交用户改动的字段，不重启其他本机隧道
@@ -69,37 +151,45 @@ func (edit tunnelEdit) form(t tunnel) (url.Values, error) {
 		return nil, errors.New("该隧道已锁定编辑")
 	}
 	form := url.Values{"id": {strconv.Itoa(t.ID)}}
-	if edit.Note != nil {
-		form.Set("note", *edit.Note)
-	}
-	if t.Type == "wol" && (edit.IP != nil || edit.Port != nil) {
-		return nil, errors.New("WOL 隧道没有本地转发地址")
-	}
-	if edit.IP != nil {
-		ip := strings.TrimSpace(*edit.IP)
-		if ip == "" || strings.ContainsAny(ip, " \t\r\n/") {
-			return nil, errors.New("请填写本地 IP 或主机名")
-		}
-		form.Set("local_ip", ip)
-	}
-	if edit.Port != nil {
-		if *edit.Port < 1 || *edit.Port > 65535 {
-			return nil, errors.New("本地端口应在 1 至 65535 之间")
-		}
-		form.Set("local_port", strconv.Itoa(*edit.Port))
-	}
-	if edit.Options != nil {
-		visible, invalid := splitOptions(*edit.Options)
-		if invalid != "" {
-			return nil, errors.New("额外参数格式错误或包含不支持的参数，请按每行一项填写")
-		}
-		_, hidden := splitOptions(t.Extra)
-		form.Set("extra", strings.Trim(hidden+"\n"+visible, "\n"))
+	if err := edit.fill(form, t.Type, t.Extra); err != nil {
+		return nil, err
 	}
 	if len(form) == 1 {
 		return nil, errors.New("没有需要保存的更改")
 	}
 	return form, nil
+}
+
+// 只写入提交过的字段，更新额外参数时合并云端隐藏项
+func (fields tunnelFields) fill(form url.Values, protocol, extra string) error {
+	if fields.Note != nil {
+		form.Set("note", *fields.Note)
+	}
+	if protocol == "wol" && (fields.IP != nil || fields.Port != nil) {
+		return errors.New("WOL 隧道没有本地转发地址")
+	}
+	if fields.IP != nil {
+		ip := strings.TrimSpace(*fields.IP)
+		if ip == "" || strings.ContainsAny(ip, " \t\r\n/") {
+			return errors.New("请填写本地 IP 或主机名")
+		}
+		form.Set("local_ip", ip)
+	}
+	if fields.Port != nil {
+		if *fields.Port < 1 || *fields.Port > 65535 {
+			return errors.New("本地端口应在 1 至 65535 之间")
+		}
+		form.Set("local_port", strconv.Itoa(*fields.Port))
+	}
+	if fields.Options != nil {
+		visible, invalid := splitOptions(*fields.Options)
+		if invalid != "" {
+			return errors.New("额外参数格式错误或包含不支持的参数，请按每行一项填写")
+		}
+		_, hidden := splitOptions(extra)
+		form.Set("extra", strings.Trim(hidden+"\n"+visible, "\n"))
+	}
+	return nil
 }
 
 // 认证密码、请求头和未知参数只在服务端保留
@@ -161,4 +251,83 @@ func (m *manager) handleMigrateTunnel(w http.ResponseWriter, r *http.Request) {
 	}
 	form := url.Values{"id": {strconv.Itoa(t.ID)}, "node": {strconv.Itoa(*body.Node)}}
 	respond(w, true, sakura(r.Context(), cfg.Token, "tunnel/migrate", form, nil))
+}
+
+// 三项操作锁相互独立，显式传入 false 表示解除对应的锁
+func (m *manager) handleLockTunnel(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID                    int
+		Edit, Migrate, Delete *bool
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if body.ID <= 0 {
+		http.Error(w, "隧道 ID 无效", 400)
+		return
+	}
+	form := url.Values{"id": {strconv.Itoa(body.ID)}}
+	for key, value := range map[string]*bool{"edit": body.Edit, "migrate": body.Migrate, "delete": body.Delete} {
+		if value != nil {
+			form.Set(key, strconv.FormatBool(*value))
+		}
+	}
+	if len(form) == 1 {
+		http.Error(w, "请选择要更改的操作锁", 400)
+		return
+	}
+	cfg, err := readSettings()
+	if err != nil {
+		respond(w, nil, err)
+		return
+	}
+	respond(w, true, sakura(r.Context(), cfg.Token, "tunnel/lock", form, nil))
+}
+
+// 平台确认删除后再移除本机自启，避免删除失败时中断其他隧道
+func (m *manager) handleDeleteTunnel(w http.ResponseWriter, r *http.Request) {
+	var body struct{ ID int }
+	if !decode(w, r, &body) {
+		return
+	}
+	if body.ID <= 0 {
+		http.Error(w, "隧道 ID 无效", 400)
+		return
+	}
+	m.Lock()
+	defer m.Unlock()
+	cfg, err := readSettings()
+	if err != nil {
+		respond(w, nil, err)
+		return
+	}
+	t, err := targetTunnel(r.Context(), cfg.Token, body.ID)
+	if err != nil {
+		respond(w, nil, err)
+		return
+	}
+	if t.Locks.Delete {
+		http.Error(w, "该隧道已锁定删除", 400)
+		return
+	}
+	var result struct{ Deleted, Failed []int }
+	form := url.Values{"ids": {strconv.Itoa(t.ID)}}
+	if err = sakura(r.Context(), cfg.Token, "tunnel/delete", form, &result); err != nil {
+		respond(w, nil, err)
+		return
+	}
+	var warnings []string
+	// v4 的 failed 表示已删除，但节点未能踢下线
+	if slices.Contains(result.Failed, t.ID) {
+		warnings = append(warnings, "节点未能断开现有连接，请检查运行该隧道的客户端")
+	} else if !slices.Contains(result.Deleted, t.ID) {
+		http.Error(w, "平台未确认删除，请刷新隧道列表", 400)
+		return
+	}
+	if slices.Contains(cfg.Tunnels, t.ID) {
+		if err = m.setAutoStart(t.ID, false); err != nil {
+			warnings = append(warnings, "更新本机自启或重启启动器失败："+err.Error())
+		}
+	}
+	respond(w, map[string]string{"warning": strings.Join(warnings, "，")}, nil)
 }

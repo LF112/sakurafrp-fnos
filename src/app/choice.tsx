@@ -1,4 +1,5 @@
 import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@ui-sdk/react/select"
+import { ScrollRegion } from "./scroll-region"
 
 interface Props {
   label: string // 选项名称
@@ -13,7 +14,9 @@ export function Choice({ label, name, items, initial, onChange }: Props) {
     <SelectLabel>{label}</SelectLabel>
     <SelectTrigger><SelectValue /></SelectTrigger>
     <SelectContent>
-      {Object.entries(items).map(([id, text]) => <SelectItem key={id} value={id}>{text}</SelectItem>)}
+      <ScrollRegion className="popup-scroll">
+        {Object.entries(items).map(([id, text]) => <SelectItem key={id} value={id}>{text}</SelectItem>)}
+      </ScrollRegion>
     </SelectContent>
   </Select>
 }

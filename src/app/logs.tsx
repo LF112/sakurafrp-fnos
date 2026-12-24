@@ -3,6 +3,7 @@ import { Button } from "@ui-sdk/react/button"
 import { PageHeader } from "./page-header"
 import { SearchBox } from "./search-box"
 import { EmptyState } from "./empty-state"
+import { ScrollRegion } from "./scroll-region"
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
 import { Pause, Play, ScrollText } from "lucide-react"
 
@@ -31,9 +32,11 @@ export function Logs({ logs, refresh }: Props) {
         <div><ScrollText size={16}/><h2>启动器日志</h2><span className={snapshot ? "warn" : "online"}><i className="dot"/>{snapshot ? "已暂停" : "实时"}</span></div>
         <label className="switch-label compact-switch">自动换行<Switch checked={wrap} onCheckedChange={setWrap}><SwitchThumb/></Switch></label>
       </div>
-      {visible.length ? <ol className="logs" data-wrap={wrap} data-agent-hidden aria-label="日志内容" tabIndex={0}>
-        {visible.map((line, index) => <li key={index}>{line}</li>)}
-      </ol> : <EmptyState icon={ScrollText} title={keyword ? "没有匹配的日志" : "暂无启动器日志"}/>}
+      <ScrollRegion className="log-scroll" label="日志内容" horizontal={!wrap}>
+        {visible.length ? <ol className="logs" data-wrap={wrap} data-agent-hidden>
+          {visible.map((line, index) => <li key={index}>{line}</li>)}
+        </ol> : <EmptyState icon={ScrollText} title={keyword ? "没有匹配的日志" : "暂无启动器日志"}/>}
+      </ScrollRegion>
       <div className="log-foot">{visible.length} / {lines.length} 行<span>最新在前</span></div>
     </section>
   </>

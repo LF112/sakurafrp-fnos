@@ -17,7 +17,7 @@ export function TunnelFields({ protocol, initial }: Props) {
     </Field>
     <Field name="options">
       <FieldLabel>额外参数</FieldLabel>
-      <Textarea rows={4} spellCheck={false} defaultValue={initial?.options} placeholder="bandwidth_limit = 2MB" />
+      <Textarea autoResize rows={4} spellCheck={false} defaultValue={initial?.options} placeholder="bandwidth_limit = 2MB" />
     </Field>
     <small>{initial ? "每行一项，认证密码等隐藏参数将保留" : "每行一项，不支持填写认证密码等隐藏参数"}</small>
   </>

@@ -2,6 +2,7 @@ import {
   AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent,
   AlertDialogDescription, AlertDialogTitle, createConfirm,
 } from "@ui-sdk/react/alert-dialog"
+import { ScrollRegion } from "./scroll-region"
 
 interface Question {
   title: string // 操作对象
@@ -18,9 +19,11 @@ export function ConfirmDialog() {
     <AlertDialogBackdrop />
     <AlertDialogContent<Question> className="modal">
       {({ payload }) => <>
-        <AlertDialogTitle>{payload?.title}</AlertDialogTitle>
-        <AlertDialogDescription>{payload?.description}</AlertDialogDescription>
-        <div className="actions justify-end">
+        <ScrollRegion className="dialog-scroll">
+          <AlertDialogTitle>{payload?.title}</AlertDialogTitle>
+          <AlertDialogDescription>{payload?.description}</AlertDialogDescription>
+        </ScrollRegion>
+        <div className="actions dialog-actions justify-end">
           <AlertDialogClose>取消</AlertDialogClose>
           <AlertDialogClose value="confirm" className={payload?.danger ? "danger" : "primary"} data-agent-confirm={payload?.title}>
             {payload?.action}

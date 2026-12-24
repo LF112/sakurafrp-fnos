@@ -12,6 +12,7 @@ import { Certificates } from "./certificates"
 import { Logs } from "./logs"
 import { Settings } from "./settings"
 import { ConfirmDialog } from "./confirm-dialog"
+import { ScrollRegion } from "./scroll-region"
 
 // 飞牛窗口缩小时切换为顶部标签
 const compact = window.matchMedia("(max-width: 720px)")
@@ -93,33 +94,37 @@ export function App() {
       setPage(value)
     }}>
       <aside>
-        <TabsList aria-label="功能导航" className="nav">
-          {pages.map(([name, Icon]) => <TabsTab key={name} value={name}><Icon size={18} aria-hidden="true"/><span>{name}</span></TabsTab>)}
-        </TabsList>
+        <ScrollRegion className="nav-scroll">
+          <TabsList aria-label="功能导航" className="nav">
+            {pages.map(([name, Icon]) => <TabsTab key={name} value={name}><Icon size={18} aria-hidden="true"/><span>{name}</span></TabsTab>)}
+          </TabsList>
+        </ScrollRegion>
       </aside>
-      <main key={page}>
-        {notice && <div className="notice" role="status"><CircleCheck size={17}/>{notice}</div>}
-        {warning && <div className="alert" role="alert">
-          <CircleAlert size={17}/>{warning}
-          <Button className="icon-button" aria-label="关闭操作提醒" onClick={() => setWarning("")}><X size={15}/></Button>
-        </div>}
-        {(problem || state?.failure) && <div className="alert" role="alert">
-          <CircleAlert size={17}/>{problem || state?.failure}
-          {problem && state && <Button className="icon-button" aria-label="关闭错误提示" onClick={() => setDismissed(error)}><X size={15}/></Button>}
-        </div>}
-        {["隧道","节点"].includes(page) && network?.warnings.map((message, i) => <p key={message + i} className="alert">{message}</p>)}
-        {!state ? <><PageHeader title={page} refresh={refresh}/>
-          <EmptyState icon={Activity} title={error ? "暂时无法连接管理服务" : "正在读取启动器状态"}/>
-        </> : <>
-          <TabsPanel value="概览"><Overview state={state} busy={busy} refresh={refresh} onRun={handleRun}
-            onSettings={handleSettings} onLogs={() => handleNavigate("日志")} onTunnels={target => handleNavigate("隧道", target)}/></TabsPanel>
-          <TabsPanel value="隧道"><Tunnels state={state} network={network} networkFailed={networkFailed} busy={busy} refresh={refresh}
-            view={view} onViewChange={setView} onRun={handleRun} onSettings={handleSettings} onOverview={() => handleNavigate("概览")}/></TabsPanel>
-          <TabsPanel value="节点"><Nodes network={network} configured={state.configured} failed={networkFailed} refresh={refresh} onSettings={handleSettings}/></TabsPanel>
-          <TabsPanel value="证书"><Certificates certificates={state.certificates} providers={state.providers} tunnels={network?.tunnels ?? []} refresh={refresh} onRun={handleRun}/></TabsPanel>
-          <TabsPanel value="日志"><Logs logs={state.logs} refresh={refresh}/></TabsPanel>
-          <TabsPanel value="设置"><Settings state={state} onRun={handleRun} refresh={refresh} onConnected={() => handleNavigate("隧道", "account")}/></TabsPanel>
-        </>}
+      <main key={page} className={page === "日志" ? "log-workspace" : undefined}>
+        <ScrollRegion className="page-scroll">
+          {notice && <div className="notice" role="status"><CircleCheck size={17}/>{notice}</div>}
+          {warning && <div className="alert" role="alert">
+            <CircleAlert size={17}/>{warning}
+            <Button className="icon-button" aria-label="关闭操作提醒" onClick={() => setWarning("")}><X size={15}/></Button>
+          </div>}
+          {(problem || state?.failure) && <div className="alert" role="alert">
+            <CircleAlert size={17}/>{problem || state?.failure}
+            {problem && state && <Button className="icon-button" aria-label="关闭错误提示" onClick={() => setDismissed(error)}><X size={15}/></Button>}
+          </div>}
+          {["隧道","节点"].includes(page) && network?.warnings.map((message, i) => <p key={message + i} className="alert">{message}</p>)}
+          {!state ? <><PageHeader title={page} refresh={refresh}/>
+            <EmptyState icon={Activity} title={error ? "暂时无法连接管理服务" : "正在读取启动器状态"}/>
+          </> : <>
+            <TabsPanel value="概览"><Overview state={state} busy={busy} refresh={refresh} onRun={handleRun}
+              onSettings={handleSettings} onLogs={() => handleNavigate("日志")} onTunnels={target => handleNavigate("隧道", target)}/></TabsPanel>
+            <TabsPanel value="隧道"><Tunnels state={state} network={network} networkFailed={networkFailed} busy={busy} refresh={refresh}
+              view={view} onViewChange={setView} onRun={handleRun} onSettings={handleSettings} onOverview={() => handleNavigate("概览")}/></TabsPanel>
+            <TabsPanel value="节点"><Nodes network={network} configured={state.configured} failed={networkFailed} refresh={refresh} onSettings={handleSettings}/></TabsPanel>
+            <TabsPanel value="证书"><Certificates certificates={state.certificates} providers={state.providers} tunnels={network?.tunnels ?? []} refresh={refresh} onRun={handleRun}/></TabsPanel>
+            <TabsPanel value="日志" className="log-page"><Logs logs={state.logs} refresh={refresh}/></TabsPanel>
+            <TabsPanel value="设置"><Settings state={state} onRun={handleRun} refresh={refresh} onConnected={() => handleNavigate("隧道", "account")}/></TabsPanel>
+          </>}
+        </ScrollRegion>
       </main>
       <ConfirmDialog/>
     </Tabs>

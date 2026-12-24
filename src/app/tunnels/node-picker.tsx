@@ -3,6 +3,7 @@ import {
   ComboboxLabel, ComboboxList, ComboboxTrigger,
 } from "@ui-sdk/react/combobox"
 import type { Network } from "../api"
+import { ScrollRegion } from "../scroll-region"
 
 interface Props {
   network: Network // 节点及实时状态
@@ -31,15 +32,17 @@ export function NodePicker({ network, protocol, current }: Props) {
         <ComboboxTrigger aria-label="展开节点列表" />
       </div>
       <ComboboxContent>
-        <ComboboxEmpty>{nodes.length ? "没有匹配的节点" : "当前协议暂无可用节点"}</ComboboxEmpty>
-        <ComboboxList>
-          {nodes.map(([id, target]) => {
-            const label = "#" + id + "　" + target.name
-            return <ComboboxItem key={id} value={id} label={label} keywords={[target.host]}>
-              {label}<ComboboxItemIndicator />
-            </ComboboxItem>
-          })}
-        </ComboboxList>
+        <ScrollRegion className="popup-scroll">
+          <ComboboxEmpty>{nodes.length ? "没有匹配的节点" : "当前协议暂无可用节点"}</ComboboxEmpty>
+          <ComboboxList>
+            {nodes.map(([id, target]) => {
+              const label = "#" + id + "　" + target.name
+              return <ComboboxItem key={id} value={id} label={label} keywords={[target.host]}>
+                {label}<ComboboxItemIndicator />
+              </ComboboxItem>
+            })}
+          </ComboboxList>
+        </ScrollRegion>
       </ComboboxContent>
     </Combobox>
   </div>

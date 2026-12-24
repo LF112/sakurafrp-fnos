@@ -5,6 +5,7 @@ import { ArrowRightLeft, Ellipsis, LockKeyhole, Pencil, Trash2 } from "lucide-re
 import type { Network, Run, Tunnel } from "../api"
 import { ActionDialog } from "../action-dialog"
 import { ask } from "../confirm-dialog"
+import { ScrollRegion } from "../scroll-region"
 import { NodePicker } from "./node-picker"
 import { TunnelFields } from "./tunnel-fields"
 
@@ -122,11 +123,13 @@ export function TunnelActions({ tunnel, network, busy, onRun, onDelete }: Props)
     <Menu onAction={handleAction}>
       <MenuTrigger ref={trigger} className="icon-button" disabled={busy} aria-label={tunnel.name + " 更多操作"} title="更多操作"><Ellipsis size={17}/></MenuTrigger>
       <MenuContent align="end">
-        <MenuItem value="edit" disabled={tunnel.locks.edit}><Pencil/>编辑隧道{tunnel.locks.edit && <LockKeyhole aria-label="已锁定"/>}</MenuItem>
-        <MenuItem value="migrate" disabled={tunnel.locks.migrate}><ArrowRightLeft/>迁移节点{tunnel.locks.migrate && <LockKeyhole aria-label="已锁定"/>}</MenuItem>
-        <MenuItem value="lock"><LockKeyhole/>操作锁</MenuItem>
-        <MenuSeparator/>
-        <MenuItem value="delete" className="delete" disabled={tunnel.locks.delete}><Trash2/>删除隧道{tunnel.locks.delete && <LockKeyhole aria-label="已锁定"/>}</MenuItem>
+        <ScrollRegion className="popup-scroll">
+          <MenuItem value="edit" disabled={tunnel.locks.edit}><Pencil/>编辑隧道{tunnel.locks.edit && <LockKeyhole aria-label="已锁定"/>}</MenuItem>
+          <MenuItem value="migrate" disabled={tunnel.locks.migrate}><ArrowRightLeft/>迁移节点{tunnel.locks.migrate && <LockKeyhole aria-label="已锁定"/>}</MenuItem>
+          <MenuItem value="lock"><LockKeyhole/>操作锁</MenuItem>
+          <MenuSeparator/>
+          <MenuItem value="delete" className="delete" disabled={tunnel.locks.delete}><Trash2/>删除隧道{tunnel.locks.delete && <LockKeyhole aria-label="已锁定"/>}</MenuItem>
+        </ScrollRegion>
       </MenuContent>
     </Menu>
     {form === "edit" && <ActionDialog {...dialog} title={"编辑隧道 · " + tunnel.name}

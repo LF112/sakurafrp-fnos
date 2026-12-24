@@ -1,6 +1,7 @@
 import { useState, type ReactNode, type SubmitEvent } from "react"
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@ui-sdk/react/dialog"
 import { Button } from "@ui-sdk/react/button"
+import { ScrollRegion } from "./scroll-region"
 
 interface Props {
   open?: boolean // 菜单打开的对话框
@@ -73,16 +74,20 @@ export function ActionDialog({ trigger, title, description, submit, className, c
       {trigger && <DialogTrigger className={className} aria-label={title}>{trigger}</DialogTrigger>}
       <DialogBackdrop/>
       <DialogContent className="modal" finalFocus={finalFocus}>
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
         <form onSubmit={handleSubmit} onInput={() => {
           setResult("")
           setError("")
-        }} className="fields">
-          {children}
-          {result && <p role="status" className="online">{result}</p>}
-          {error && <p role="alert" className="alert">{error}</p>}
-          <div className="actions justify-end">
+        }} className="modal-form">
+          <ScrollRegion className="dialog-scroll">
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
+            <div className="fields">
+              {children}
+              {result && <p role="status" className="online">{result}</p>}
+              {error && <p role="alert" className="alert">{error}</p>}
+            </div>
+          </ScrollRegion>
+          <div className="actions dialog-actions justify-end">
             {onTest && <Button type="submit" value="test" formNoValidate disabled={busy} className="mr-auto">{pending === "test" ? "测试中…" : "测试"}</Button>}
             <DialogClose disabled={busy}>取消</DialogClose>
             <Button className={submit === "删除" ? "danger" : "primary"} type="submit" disabled={busy} data-agent-confirm={title}>{pending === "submit" ? "处理中…" : submit}</Button>

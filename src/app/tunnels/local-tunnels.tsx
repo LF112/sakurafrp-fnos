@@ -1,5 +1,5 @@
 import { Button } from "@ui-sdk/react/button"
-import { ArrowDown, ArrowUp, Play, Square } from "lucide-react"
+import { ArrowDown, ArrowRight, ArrowUp, Play, Square } from "lucide-react"
 import type { LocalTunnel, State } from "../api"
 
 interface Props {
@@ -24,17 +24,28 @@ export function LocalTunnels({ state, tunnels, busy, onToggle }: Props) {
   }
 
   return <>
-    <p className="muted mb-3">{tunnels.filter(t => t.state === 2).length} / {tunnels.length} 运行中　·　启停隧道会同步更改本机自启</p>
-    <div className="local-list">
+    <p className="tunnel-summary muted">
+      <span>{tunnels.filter(t => t.state === 2).length} / {tunnels.length} 运行中</span>
+      <span>启停隧道会同步更改本机自启</span>
+    </p>
+    <div className="local-head" aria-hidden="true">
+      <span>隧道</span><span>状态</span>
+      <div className="local-traffic"><span>连接数</span><span>累计上传</span><span>累计下载</span></div>
+      <span>操作</span>
+    </div>
+    <ul aria-label="本机隧道">
       {tunnels.map(t => {
         const stats = t.enabled ? state.traffic?.[t.id] : undefined
         const action = t.enabled ? "停止" : "启动"
-        return <div className="local-row" key={t.id}>
-          <div>
-            <strong>{t.name}</strong> <span className="muted">#{t.id}</span>
-            <small>{t.type.toUpperCase()}　{t.remote}{t.type !== "wol" && <> → {t.local_ip}:{t.local_port}</>}</small>
+        return <li className="local-row" key={t.id}>
+          <div className="tunnel-name">
+            <strong>{t.name}</strong><span>#{t.id}</span><span>{t.type.toUpperCase()}</span>
           </div>
-          <span className={t.state === 2 ? "online" : t.state === 4 ? "warn" : "muted"}>
+          {(t.remote || t.type !== "wol") && <small className="local-route">
+            <span>{t.remote || "—"}</span>
+            {t.type !== "wol" && <span><ArrowRight size={14}/><span className="sr-only">转发至</span>{t.local_ip}:{t.local_port}</span>}
+          </small>}
+          <span className={"local-state " + (t.state === 2 ? "online" : t.state === 4 ? "warn" : "muted")}>
             <i className="dot"/>{states[t.state] ?? "未知"}
           </span>
           <div className="local-traffic">
@@ -42,15 +53,15 @@ export function LocalTunnels({ state, tunnels, busy, onToggle }: Props) {
               <span>{stats.connections} 连接</span>
               <span><ArrowUp size={14}/><span className="sr-only">上传</span>{bytes(stats.upload)}</span>
               <span><ArrowDown size={14}/><span className="sr-only">下载</span>{bytes(stats.download)}</span>
-            </> : <span>{t.enabled ? "暂无统计" : "—"}</span>}
+            </> : t.enabled && <span>暂无统计</span>}
           </div>
           <Button aria-label={action + "本机隧道 " + t.name + " #" + t.id} disabled={busy || t.state === 3}
             onClick={() => onToggle(t.id, !t.enabled)} data-agent-confirm={t.enabled ? undefined : "启动本机隧道并开启自启"}>
             {t.enabled ? <Square size={13}/> : <Play size={14}/>}{action}
           </Button>
-        </div>
+        </li>
       })}
-    </div>
+    </ul>
   </>
 }
 

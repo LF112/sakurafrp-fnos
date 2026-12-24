@@ -3,7 +3,7 @@ import { Button } from "@ui-sdk/react/button"
 import { Input, InputClear, InputGroup } from "@ui-sdk/react/input"
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs"
-import { Activity, ArrowRight, Play, RotateCw, Search, Square, X } from "lucide-react"
+import { Activity, ArrowRight, CloudDownload, Play, RotateCw, Search, Square, X } from "lucide-react"
 import { duration, type LocalTunnel, type Network, type Run, type State, type Tunnel } from "../api"
 import { ask } from "../confirm-dialog"
 import { CreateTunnel } from "./create-tunnel"
@@ -121,7 +121,7 @@ export function Tunnels({ state, network, networkFailed, busy, onRun, onSettings
           <div className="activity"><Activity size={23} /></div>
           <div>
             <div className="flex items-center gap-3"><h2>启动器</h2><span className={state.pid ? "online" : "muted"}><i className="dot"/>{state.pid ? "运行中" : "已停止"}</span></div>
-            <p>{state.pid ? "PID " + state.pid + "　·　" + duration(state.since) : state.configured ? "已保存配置" : "尚未配置访问密钥"}</p>
+            <p>{state.pid ? <><span>PID {state.pid}</span><span>{duration(state.since)}</span></> : state.configured ? "已保存配置" : "尚未配置访问密钥"}</p>
           </div>
         </div>
         <div className="actions">
@@ -133,20 +133,20 @@ export function Tunnels({ state, network, networkFailed, busy, onRun, onSettings
       </section>
       {error && <p className="alert" role="alert">{error}</p>}
       {state.configured ? <Tabs className="tunnel-views" defaultValue={state.pid ? "local" : "account"}>
-        <div className="toolbar">
+        <div className="tunnel-toolbar">
           <TabsList aria-label="隧道视图">
             <TabsTab value="local">本机控制 {state.local && local.length}</TabsTab>
             <TabsTab value="account">账户隧道 {network?.tunnels.length}</TabsTab>
           </TabsList>
+          <div className="tunnel-filter">
+            <InputGroup className="search">
+              <Search size={16} aria-hidden="true"/>
+              <Input type="search" aria-label="搜索隧道" placeholder="搜索名称、编号或地址" value={query} onValueChange={setQuery}/>
+              <InputClear aria-label="清空搜索"><X size={15} aria-hidden="true"/></InputClear>
+            </InputGroup>
+            {state.pid > 0 && <Button className="link" onClick={handleReload} disabled={busy} pendingAnnouncement="正在同步隧道"><CloudDownload size={16}/>同步隧道</Button>}
+          </div>
           {network && <div className="actions"><CreateTunnel network={network} onRun={onRun} /></div>}
-        </div>
-        <div className="toolbar">
-          <InputGroup className="search">
-            <Search size={16} aria-hidden="true"/>
-            <Input type="search" aria-label="搜索隧道" placeholder="搜索名称、编号或地址" value={query} onValueChange={setQuery}/>
-            <InputClear aria-label="清空搜索"><X size={15} aria-hidden="true"/></InputClear>
-          </InputGroup>
-          {state.pid > 0 && <Button className="link" onClick={handleReload} disabled={busy}><RotateCw size={14}/>同步隧道</Button>}
         </div>
         <TabsPanel value="local">
           <LocalTunnels state={state} tunnels={local.filter(matches)} busy={busy} onToggle={handleToggle}/>

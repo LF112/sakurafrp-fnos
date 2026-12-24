@@ -65,20 +65,41 @@ main { min-width: 0; padding: 0 clamp(18px, 3vw, 36px) 26px; }
 header, .service, .toolbar, .actions, .notice, .alert, .load, .cert, .path { display: flex; align-items: center; }
 header, .service, .toolbar { justify-content: space-between; }
 header { height: 76px; }
-.service { padding: 17px 18px; border-radius: 12px; border: 1px solid var(--border); gap: 12px; margin-bottom: 25px; flex-wrap: wrap; }
-.service p { margin-top: 3px; font-variant-numeric: tabular-nums; }
+.service { padding: 16px 18px; border-radius: 12px; border: 1px solid var(--border); gap: 12px; margin-bottom: 20px; }
+.service .actions { flex: none; }
+.service p { display: flex; flex-wrap: wrap; column-gap: 14px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.service p span { white-space: nowrap; }
 .activity { width: 42px; height: 42px; border-radius: 12px; background: var(--tint); display: grid; place-items: center; color: var(--ui-primary); }
 .actions { gap: 8px; flex-wrap: wrap; }
 .toolbar { margin-bottom: 15px; min-height: 40px; gap: 12px; flex-wrap: wrap; }
 .toolbar .search { width: min(270px, 100%); }
-.tunnel-views { gap: 0; }
-.tunnel-views .search { flex: 1; min-width: 0; max-width: 310px; }
-.local-list { border-top: 1px solid var(--border); }
-.local-row { display: grid; grid-template-columns: minmax(8rem, 1fr) 6rem minmax(22rem, 1.3fr) auto; gap: 14px; align-items: center; padding: 15px 4px; border-bottom: 1px solid var(--border); }
-.local-row strong { overflow-wrap: anywhere; }
-.local-row button { width: auto; padding-inline: 14px; }
-.local-traffic { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; display: grid; grid-template-columns: 0.8fr 1fr 1fr; gap: 8px; }
+.tunnel-views { container-type: inline-size; gap: 0; font-variant-numeric: tabular-nums; }
+.tunnel-views > [data-slot="tabs-panel"] { padding-top: 14px; }
+.tunnel-toolbar, .tunnel-filter { display: flex; align-items: center; gap: 12px; }
+.tunnel-toolbar [role="tab"][aria-selected="true"] { color: var(--ui-primary); border-color: currentColor; }
+.tunnel-filter { flex: 1; min-width: 0; justify-content: end; }
+.tunnel-filter .search { flex: 1; min-width: 0; max-width: 280px; }
+.tunnel-filter svg { flex: none; }
+.tunnel-filter .search > svg { color: var(--dim); }
+.tunnel-filter input { min-width: 0; }
+.tunnel-filter input::-webkit-search-cancel-button { display: none; }
+.tunnel-summary { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 12px; }
+.tunnel-summary span:first-child { color: var(--ink); font-weight: 500; }
+.local-head, .local-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px max(286px, 37%) 82px; column-gap: 16px; align-items: center; padding-inline: 12px; }
+.local-head { padding-block: 10px; background: var(--canvas); color: var(--dim); font-size: 13px; border-radius: 8px; font-weight: 500; }
+.local-head > :last-child { text-align: center; }
+.local-row { padding-block: 14px; border-bottom: 1px solid var(--border); }
+.local-row:hover { background: var(--canvas); }
+.tunnel-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; color: var(--dim); font-size: 12px; }
+.tunnel-name strong { font-size: 15px; color: var(--ink); overflow-wrap: anywhere; }
+.local-route { grid-column: 1; display: flex; flex-wrap: wrap; gap: 2px 6px; }
+.local-route svg { display: inline-block; margin-right: 6px; vertical-align: -2px; }
+.local-state { grid-area: 1 / 2 / 3; }
+.local-row button { grid-area: 1 / 4 / 3; width: auto; padding-inline: 12px; }
+.local-traffic { display: grid; grid-template-columns: 0.75fr 1fr 1fr; gap: 8px; font-size: 13px; }
+.local-row .local-traffic { grid-area: 1 / 3 / 3; }
 .local-traffic > span { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+.local-traffic > span:only-child { grid-column: 1 / -1; color: var(--dim); }
 .local-traffic svg { color: var(--ui-primary); }
 .online, .warn { color: var(--green); font-size: 13px; }
 .warn { color: var(--amber); }
@@ -145,9 +166,33 @@ tr:hover td { background: var(--canvas); }
 .modal .file { justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; }
 .modal .alert { margin: 0; }
 
-@media (min-width: 721px) and (max-width: 930px), (max-width: 685px) {
-  .local-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; }
-  .local-traffic { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 12px; }
+@container (max-width: 735px) {
+  .tunnel-toolbar { display: grid; grid-template-columns: 1fr auto; }
+  .tunnel-filter { grid-area: 2 / 1 / 3 / -1; }
+  .tunnel-filter .search { max-width: none; }
+  .local-head { display: none; }
+  .local-row { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 14px; padding-inline: 0; }
+  .local-row:first-child { border-top: 1px solid var(--border); }
+  .local-route { grid-column: 1 / 3; }
+  .local-state { grid-row: 1; }
+  .local-row button { grid-column: 3; }
+  .local-row .local-traffic { grid-area: 3 / 1 / 4 / -1; display: flex; flex-wrap: wrap; gap: 14px; }
+  .local-row .local-traffic:not(:empty) { margin-top: 7px; }
+}
+@container (max-width: 405px) {
+  .tunnel-toolbar { gap: 12px 6px; }
+  .tunnel-toolbar [role="tab"] { padding-inline: 8px; font-size: 14px; }
+  .tunnel-toolbar .actions button.primary[data-slot="dialog-trigger"] { padding-inline: 10px; font-size: 14px; }
+  .tunnel-filter { gap: 6px; }
+  .tunnel-filter button.link { padding-inline: 6px; font-size: 14px; }
+  .local-row { column-gap: 9px; }
+  .local-row button { padding-inline: 10px; font-size: 14px; }
+}
+@container (max-width: 320px) {
+  .tunnel-toolbar :is(.primary, .link) svg { display: none; }
+  .tunnel-toolbar [role="tab"] { padding-inline: 5px; }
+  .tunnel-summary { column-gap: 8px; font-size: 12px; }
+  .tunnel-name { column-gap: 5px; }
 }
 @media (max-width: 720px) {
   :root { --ui-spacing: 5.5px; }
@@ -167,10 +212,14 @@ tr:hover td { background: var(--canvas); }
 @media (max-width: 480px) {
   .modal { padding: 18px 16px; }
   .nav button { flex-direction: column; height: 52px; font-size: 12px; }
-  .service { padding: 13px; }
-  .service .actions { width: 100%; }
-  .service button { flex: 1; }
+  .service { padding: 12px; margin-bottom: 16px; gap: 8px; }
+  .service p { column-gap: 8px; font-size: 12px; }
+  .service .activity { display: none; }
+  .service button { padding-inline: 10px; font-size: 14px; }
   .toolbar { gap: 8px; }
+}
+@media (max-width: 400px) {
+  .service button svg { display: none; }
 }
 
 .actions [data-slot="dialog-trigger"]:not(.icon-button) { width: auto; }

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import { Field, FieldLabel } from "@ui-sdk/react/field"
 import { Input, InputGroup } from "@ui-sdk/react/input"
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu"
@@ -43,8 +43,10 @@ export function TunnelFields({ protocol, initial }: Props) {
       <FieldLabel>备注</FieldLabel>
       <Input defaultValue={initial?.note} placeholder="可选"/>
     </Field>
-    {["tcp", "https", "etcp", "wol"].includes(protocol) &&
-      <Access key={protocol} configured={Boolean(initial?.hasPass)} wol={protocol === "wol"}/>}
-    <Options key={protocol} initial={initial?.options ?? ""} protocol={protocol}/>
+    <Fragment key={protocol}>
+      {["tcp", "https", "etcp", "wol"].includes(protocol) &&
+        <Access configured={Boolean(initial?.hasPass)} wol={protocol === "wol"}/>}
+      <Options initial={initial?.options ?? ""} protocol={protocol}/>
+    </Fragment>
   </>
 }

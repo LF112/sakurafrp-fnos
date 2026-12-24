@@ -23,6 +23,8 @@ appcenter-cli list
 
 ## 证书
 
+「本地证书」总数包含 SakuraFrp 自带的 `dx.frp-leg.com`、`dx.frp-pen.com` 和 `dx.frp-ski.com`。这些证书默认收起，点击列表末尾的「内置证书」即可查看和管理。
+
 ### DNS 验证和自动续期
 
 1. 打开「证书」→「DNS 服务商」→「添加」，为账户取名并填写凭据。可以为同一家服务商添加多个账户。

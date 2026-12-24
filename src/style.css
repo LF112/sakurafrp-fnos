@@ -90,6 +90,7 @@ tr:hover td { background: var(--canvas); }
 .certificates { gap: 0; }
 .certificates .toolbar { margin-bottom: 3px; }
 .certificates [role="tab"][aria-selected="true"] { color: var(--ui-primary); border-color: currentColor; }
+.cert-list [data-slot="collapsible-trigger"] { width: 100%; min-height: calc(8 * var(--ui-spacing)); margin-top: 10px; padding-inline: 8px; color: var(--dim); }
 .cert { padding: 17px 5px; gap: 14px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .cert-icon { color: var(--ui-primary); flex: none; }
 .expiry { width: 115px; flex-shrink: 0; }

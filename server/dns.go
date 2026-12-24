@@ -7,6 +7,8 @@ import (
 	"errors"
 	"maps"
 	"net/http"
+	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -16,8 +18,15 @@ import (
 	alidns "github.com/go-acme/alidns-20150109/v4/client"
 	dnspod "github.com/go-acme/tencentclouddnspod/v20210323"
 	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common"
+	tcerr "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/profile"
 )
+
+// DNSPod Token ID 和 AppID 都是数字，腾讯云 SecretId 则包含字母
+var numericID = regexp.MustCompile(`^[0-9]+$`)
+
+// 两种接口在域名列表为空时都可能直接返回错误码
+var errNoDomains = errors.New("未找到可访问的域名，请检查授权范围")
 
 type dnsProvider struct {
 	Name, Kind, Access, Secret string
@@ -39,7 +48,7 @@ func (m *manager) providerList() []providerInfo {
 	return list
 }
 
-// 编辑时保留未重填的密钥，不允许跨服务商复用
+// 允许在两种 DNSPod 认证方式间切换，只有相同类型才能沿用旧凭据
 func (m *manager) handleDNS(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Action, ID string
@@ -48,28 +57,44 @@ func (m *manager) handleDNS(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
+	body.Access = strings.TrimSpace(body.Access)
+	body.Secret = strings.TrimSpace(body.Secret)
 	m.Lock()
 	if body.ID != "" {
 		old, ok := m.acme.Providers[body.ID]
-		if !ok || (body.Kind != "" && body.Kind != old.Kind) {
+		if !ok {
 			m.Unlock()
-			http.Error(w, "DNS 服务商不存在或类型不匹配", 400)
+			http.Error(w, "DNS 服务商不存在", 400)
 			return
 		}
-		body.Kind = old.Kind
-		if body.Access == "" {
-			body.Access = old.Access
+		if body.Kind == "" || body.Kind == old.Kind {
+			body.Kind = old.Kind
+			if body.Access == "" {
+				body.Access = old.Access
+			}
+			if body.Secret == "" {
+				body.Secret = old.Secret
+			}
+		} else if !old.isDNSPod() || !body.isDNSPod() {
+			m.Unlock()
+			http.Error(w, "DNS 服务商类型不匹配", 400)
+			return
 		}
-		if body.Secret == "" {
-			body.Secret = old.Secret
+	}
+	if body.Action == "test" || body.Action == "save" {
+		if body.Kind == "腾讯云" && numericID.MatchString(body.Access) {
+			m.Unlock()
+			http.Error(w, "SecretId 不能填 AppID 或数字 ID，使用 ID 和 Token 请选择 DNSPod Token", 400)
+			return
+		}
+		if err := body.validate(); err != nil {
+			m.Unlock()
+			http.Error(w, err.Error(), 400)
+			return
 		}
 	}
 	if body.Action == "test" {
 		m.Unlock()
-		if !body.valid() {
-			http.Error(w, "请填写完整的 DNS 凭据", 400)
-			return
-		}
 		err := body.test(r.Context())
 		respond(w, true, err)
 		return
@@ -80,8 +105,8 @@ func (m *manager) handleDNS(w http.ResponseWriter, r *http.Request) {
 	switch body.Action {
 	case "save":
 		body.Name = strings.TrimSpace(body.Name)
-		if body.Name == "" || !body.valid() {
-			http.Error(w, "请填写名称和完整的 DNS 凭据", 400)
+		if body.Name == "" {
+			http.Error(w, "请填写服务商名称", 400)
 			return
 		}
 		for id, p := range next.Providers {
@@ -117,15 +142,29 @@ func (m *manager) handleDNS(w http.ResponseWriter, r *http.Request) {
 	respond(w, true, err)
 }
 
-// Cloudflare 仅使用 API Token
-func (p dnsProvider) valid() bool {
+// 两种认证方式共用同一服务商和续期任务
+func (p dnsProvider) isDNSPod() bool {
+	return p.Kind == "腾讯云" || p.Kind == "DNSPod"
+}
+
+// 旧配置可能误填 AppID，仍允许加载后在页面修正
+func (p dnsProvider) validate() error {
 	switch p.Kind {
 	case "Cloudflare":
-		return p.Access == "" && strings.TrimSpace(p.Secret) != ""
+		if p.Access == "" && strings.TrimSpace(p.Secret) != "" {
+			return nil
+		}
 	case "阿里云", "腾讯云":
-		return strings.TrimSpace(p.Access) != "" && strings.TrimSpace(p.Secret) != ""
+		if strings.TrimSpace(p.Access) != "" && strings.TrimSpace(p.Secret) != "" {
+			return nil
+		}
+	case "DNSPod":
+		if !numericID.MatchString(p.Access) || strings.TrimSpace(p.Secret) == "" || strings.Contains(p.Secret, ",") {
+			return errors.New("请分别填写 DNSPod 的数字 ID 和 Token")
+		}
+		return nil
 	}
-	return false
+	return errors.New("请填写完整的 DNS 凭据")
 }
 
 // 只读查询域名列表，不创建 TXT 记录或向前端转发含凭据的 SDK 错误
@@ -166,6 +205,12 @@ func (p dnsProvider) test(ctx context.Context) error {
 			return failed
 		}
 		visible = dara.Int64Value(resp.Body.TotalCount) > 0
+	case "DNSPod":
+		resp, err := p.dnsPodRequest(ctx, "Domain.List", url.Values{"length": {"1"}})
+		if err != nil {
+			return err
+		}
+		visible = len(resp.Domains) > 0
 	case "腾讯云":
 		cfg := profile.NewClientProfile()
 		cfg.HttpProfile.Endpoint = "dnspod.tencentcloudapi.com"
@@ -176,13 +221,29 @@ func (p dnsProvider) test(ctx context.Context) error {
 		req := dnspod.NewDescribeDomainListRequest()
 		req.Limit = common.Int64Ptr(1)
 		resp, err := dnspod.DescribeDomainListWithContext(ctx, client, req)
+		if ctx.Err() == context.DeadlineExceeded {
+			return errors.New("连接腾讯云超时，请检查网络")
+		}
+		if sdk, ok := errors.AsType[*tcerr.TencentCloudSDKError](err); ok {
+			category, _, _ := strings.Cut(sdk.Code, ".")
+			switch {
+			case sdk.Code == "AuthFailure.SignatureExpire", sdk.Code == "AuthFailure.SignatureExpired":
+				return errors.New("腾讯云签名已过期，请检查飞牛系统时间")
+			case sdk.Code == "AuthFailure.UnauthorizedOperation", category == "UnauthorizedOperation", category == "OperationDenied":
+				return errors.New("请授予腾讯云密钥 dnspod:DescribeDomainList 权限")
+			case category == "AuthFailure", sdk.Code == "FailedOperation.LoginFailed":
+				return errors.New("腾讯云认证失败，请检查 SecretId 和 SecretKey 是否配对且已启用")
+			case sdk.Code == "ResourceNotFound.NoDataOfDomain":
+				return errNoDomains
+			}
+		}
 		if err != nil || resp.Response == nil {
 			return failed
 		}
 		visible = len(resp.Response.DomainList) > 0
 	}
 	if !visible {
-		return errors.New("未找到可访问的域名，请检查授权范围")
+		return errNoDomains
 	}
 	return nil
 }

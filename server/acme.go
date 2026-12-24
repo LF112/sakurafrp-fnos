@@ -85,6 +85,8 @@ func (o order) obtain(domain string, dns dnsProvider) (pair, error) {
 		cfg := tencentcloud.NewDefaultConfig()
 		cfg.SecretID, cfg.SecretKey = dns.Access, dns.Secret
 		provider, err = tencentcloud.NewDNSProviderConfig(cfg)
+	case "DNSPod":
+		provider = &dnsPodChallenge{provider: dns}
 	default:
 		return pair{}, errors.New("不支持的 DNS 服务商")
 	}
@@ -264,7 +266,7 @@ func parseACME(data []byte) (acmeConfig, error) {
 		return cfg, invalid
 	}
 	for id, p := range cfg.Providers {
-		if id == "" || strings.TrimSpace(p.Name) == "" || !p.valid() {
+		if id == "" || strings.TrimSpace(p.Name) == "" || p.validate() != nil {
 			return cfg, invalid
 		}
 	}

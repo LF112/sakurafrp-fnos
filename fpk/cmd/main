@@ -1,0 +1,41 @@
+#!/bin/bash
+set -eu
+umask 077
+pidfile="$TRIM_PKGVAR/manager.pid"
+binary="$TRIM_APPDEST/server/manager"
+socket="$TRIM_APPDEST/app.sock"
+
+# 确认 PID 仍属于本应用
+running() {
+    [[ -s "$pidfile" ]] && read -r pid < "$pidfile" && [[ "/proc/$pid/exe" -ef "$binary" ]]
+}
+
+case "$1" in
+    start)
+        if running; then exit 0; fi
+        cd "$TRIM_PKGETC"
+        "$binary" </dev/null >"$TRIM_PKGVAR/manager.log" 2>&1 &
+        echo "$!" > "$pidfile"
+        for ((i=0; i<100; i++)); do
+            if running && [[ -S "$socket" ]]; then exit 0; fi
+            sleep 0.1
+        done
+        exit 1
+        ;;
+    stop)
+        if running; then
+            kill -TERM "$pid"
+            for ((i=0; i<150; i++)); do
+                if ! running; then break; fi
+                sleep 0.1
+            done
+            if running; then exit 1; fi
+        fi
+        rm -f "$pidfile" "$socket"
+        ;;
+    status)
+        if running && [[ -S "$socket" ]]; then exit 0; fi
+        exit 3
+        ;;
+    *) exit 1 ;;
+esac

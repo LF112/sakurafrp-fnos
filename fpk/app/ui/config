@@ -1,0 +1,14 @@
+{
+  ".url": {
+    "sakurafrp.main": {
+      "title": "SakuraFrp",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "",
+      "gatewayPrefix": "/app/sakurafrp",
+      "gatewaySocket": "app.sock",
+      "url": "/app/sakurafrp",
+      "allUsers": false
+    }
+  }
+}

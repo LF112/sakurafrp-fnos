@@ -14,7 +14,7 @@ appcenter-cli status sakurafrp
 appcenter-cli list
 ```
 
-当前构建生成未签名的调试包。已安装的应用可能被 `install-fpk` 跳过，升级前先下载加密备份，升级后通过 `appcenter-cli list` 核对版本。
+未签名的预发布包仅供调试。已安装的应用可能被 `install-fpk` 跳过，升级前先下载加密备份，升级后通过 `appcenter-cli list` 核对版本。
 
 1. 使用飞牛管理员账号从桌面打开应用，在「设置」保存 SakuraFrp 访问密钥。
 2. 在「隧道」选择需要本机自启的隧道并启动服务。账户在线状态包含其他设备运行的隧道，关闭本机自启会保留云端隧道。
@@ -88,6 +88,8 @@ bun run pack
 `bun run pack` 执行 TypeScript 检查和 Rsbuild 构建，交叉编译 Linux amd64 后端，下载并校验官方启动器 3.1.9，最后通过 `fnpack build --nosign` 在仓库根目录生成 `sakurafrp.fpk`。
 
 每次推送到 `main` 时，[GitHub Actions](.github/workflows/release.yml) 会检查并构建本次推送的最新提交。构建成功后，工作流使用仓库自带的 `GITHUB_TOKEN` 将安装包和 SHA-256 校验文件发布到 Releases。标签格式为 `v<应用版本>-main.<运行编号>`，重跑已发布的任务会保留原产物。运行编号只区分构建，应用版本由 `fpk/manifest` 和 `package.json` 共同指定。
+
+未配置签名时，工作流将调试包标记为预发布。正式发布可在仓库 Actions Secrets 中分别配置 `FNPACK_CERT` 和 `FNPACK_KEY`，内容为飞牛开发者证书和配套私钥的完整 PEM 文本。签名失败会停止发布。请勿把签名材料放入仓库。
 
 | 路径 | 职责 |
 | --- | --- |

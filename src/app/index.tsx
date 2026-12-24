@@ -128,7 +128,7 @@ export function App() {
             <Tunnels state={state} network={network} busy={busy} onRun={handleRun} onSettings={() => setPage("设置")} />
           </TabsPanel>
           <TabsPanel value="节点"><Nodes network={network} configured={state.configured} /></TabsPanel>
-          <TabsPanel value="证书"><Certificates certificates={state.certificates} tunnels={network?.tunnels ?? []} onRun={handleRun} /></TabsPanel>
+          <TabsPanel value="证书"><Certificates certificates={state.certificates} providers={state.providers} tunnels={network?.tunnels ?? []} onRun={handleRun} /></TabsPanel>
           <TabsPanel value="日志">
             <div className="toolbar"><h2>启动器日志</h2><span>最近 {state.logs.length} 行</span></div>
             <pre className="logs" data-agent-hidden>{[...state.logs].reverse().join("\n") || "暂无日志"}</pre>

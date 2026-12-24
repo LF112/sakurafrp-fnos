@@ -9,13 +9,16 @@ interface Props {
   submit: string // 确认按钮
   className?: string // 入口样式
   children?: ReactNode // 表单字段
+  onTest?: (data: FormData) => Promise<string> // 仅测试当前输入
   onSubmit: (data: FormData) => Promise<void> // 确认操作
 }
 
-export function ActionDialog({ trigger, title, description, submit, className, children, onSubmit }: Props) {
+export function ActionDialog({ trigger, title, description, submit, className, children, onTest, onSubmit }: Props) {
   const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState<"test" | "submit" | null>(null)
+  const busy = pending !== null
   const [error, setError] = useState("")
+  const [result, setResult] = useState("")
 
   /**
    * 保留失败时的表单内容
@@ -23,15 +26,22 @@ export function ActionDialog({ trigger, title, description, submit, className, c
    */
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    setBusy(true)
+    const testing = event.nativeEvent.submitter?.getAttribute("value") === "test"
+    setPending(testing ? "test" : "submit")
     setError("")
+    setResult("")
     try {
-      await onSubmit(new FormData(event.currentTarget))
-      setOpen(false)
+      const data = new FormData(event.currentTarget)
+      if (onTest && testing) {
+        setResult(await onTest(data))
+      } else {
+        await onSubmit(data)
+        setOpen(false)
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "操作失败")
     } finally {
-      setBusy(false)
+      setPending(null)
     }
   }
 
@@ -39,6 +49,7 @@ export function ActionDialog({ trigger, title, description, submit, className, c
     <Dialog open={open} onOpenChange={value => {
       if (busy) return
       setOpen(value)
+      setResult("")
       setError("")
     }}>
       <DialogTrigger className={className} aria-label={title}>{trigger}</DialogTrigger>
@@ -46,12 +57,14 @@ export function ActionDialog({ trigger, title, description, submit, className, c
       <DialogContent className="modal">
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
-        <form onSubmit={handleSubmit} className="fields">
+        <form onSubmit={handleSubmit} onInput={() => setResult("")} className="fields">
           {children}
+          {result && <p role="status" className="online">{result}</p>}
           {error && <p role="alert" className="alert">{error}</p>}
           <div className="actions justify-end">
+            {onTest && <Button type="submit" value="test" formNoValidate disabled={busy} className="mr-auto">{pending === "test" ? "测试中…" : "测试"}</Button>}
             <DialogClose disabled={busy}>取消</DialogClose>
-            <Button className={submit === "删除" ? "danger" : "primary"} type="submit" disabled={busy} data-agent-confirm={title}>{busy ? "处理中…" : submit}</Button>
+            <Button className={submit === "删除" ? "danger" : "primary"} type="submit" disabled={busy} data-agent-confirm={title}>{pending === "submit" ? "处理中…" : submit}</Button>
           </div>
         </form>
       </DialogContent>

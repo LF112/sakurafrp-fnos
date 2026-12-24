@@ -12,8 +12,15 @@ export interface State {
     version: string // 启动器版本
     last_frpc_version: string // 本地客户端版本
   }
+  providers: Provider[] // 已保存的 DNS 服务商
   certificates: Certificate[] // 工作目录中的证书
   logs: string[] // 最近的启动器日志
+}
+
+export interface Provider {
+  id: string // 服务商标识
+  name: string // 自定义名称
+  kind: string // 服务商类型
 }
 
 export interface Certificate {

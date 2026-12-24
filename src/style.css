@@ -81,6 +81,9 @@ tr:hover td { background: var(--canvas); }
 .load { gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .load [data-slot="progress"] { width: 70px; }
 .load [data-slot="progress-track"] { height: 5px; background: var(--border); }
+.certificates { gap: 0; }
+.certificates .toolbar { margin-bottom: 3px; }
+.certificates [role="tab"][aria-selected="true"] { color: var(--ui-primary); border-color: currentColor; }
 .cert { padding: 17px 5px; gap: 14px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .cert-icon { color: var(--ui-primary); flex: none; }
 .expiry { width: 115px; flex-shrink: 0; }
@@ -114,6 +117,7 @@ tr:hover td { background: var(--canvas); }
   header { height: 61px; }
   .cert { flex-wrap: wrap; gap: 10px; }
   .cert .grow { width: calc(100% - 35px); }
+  .cert .actions { margin-left: auto; }
   .expiry { flex: 1; margin-left: 31px; }
   .table-wrap { margin-inline: -6px; }
   td, th { padding-inline: 8px; }

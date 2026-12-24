@@ -80,14 +80,14 @@ export function Settings({ state, onRun }: Props) {
       </form>
       <hr/>
       <h2>备份与恢复</h2>
-      <p>包含启动器设置、证书、私钥和自动续期凭据</p>
+      <p>包含启动器设置、证书、私钥、DNS 凭据和续期任务</p>
       <div className="actions">
         {state.configured && <ActionDialog trigger={<><Download size={16}/>备份</>} title="备份配置" submit="下载备份"
           description="请设置至少 8 个字符的备份密码，并妥善保管" onSubmit={handleBackup}>
           <Secret name="password" label="备份密码" />
         </ActionDialog>}
         <ActionDialog trigger={<><UploadCloud size={16}/>恢复</>} title="恢复配置" submit="确认恢复"
-          description="覆盖现有配置、续期任务和同名证书，运行中的启动器会重启" onSubmit={handleRestore}>
+          description="覆盖现有配置、DNS 服务商、续期任务和同名证书，运行中的启动器会重启" onSubmit={handleRestore}>
           <Upload name="archive" label="选择备份 (.age)" accept=".age"/>
           <Secret name="password" label="备份密码"/>
         </ActionDialog>

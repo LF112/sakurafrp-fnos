@@ -153,23 +153,37 @@ export function Tunnels({ state, network, networkFailed, busy, onRun, onSettings
         </TabsPanel>
         <TabsPanel value="account">
           {network && tunnels.length > 0 ? <>
-            <p className="muted mb-3">{tunnels.filter(t => t.online).length} / {tunnels.length} 在线　·　{tunnels.filter(t => enabled(t.id)).length} 条本机自启</p>
-            <div className="table-wrap"><table className="tunnels">
-              <thead><tr><th>名称</th><th>节点</th><th>公网 → 本地</th><th>状态</th><th>本机自启</th><th>操作</th></tr></thead>
+            <p className="tunnel-summary muted">
+              <span>{tunnels.filter(t => t.online).length} / {tunnels.length} 在线</span>
+              <span>{tunnels.filter(t => enabled(t.id)).length} 条本机自启</span>
+            </p>
+            <table className="tunnels" aria-label="账户隧道">
+              <thead><tr><th>隧道</th><th>节点</th><th>公网 → 本地</th><th>状态</th><th>本机自启</th><th>操作</th></tr></thead>
               <tbody>{tunnels.map(t => <tr key={t.id}>
-                <td><strong>{t.name}</strong><small>#{t.id}　{t.type.toUpperCase()}</small>
-                  {t.note && <small className="tunnel-note" title={t.note}>{t.note}</small>}
+                <td>
+                  <div className="tunnel-name">
+                    <strong>{t.name}</strong><span>#{t.id}</span><span>{t.type.toUpperCase()}</span>
+                  </div>
+                  {t.note && <small>{t.note}</small>}
                 </td>
-                <td>{network.nodes[t.node]?.name ?? "#" + t.node}</td>
-                <td>{t.remote || "—"}{t.type !== "wol" && <small>{t.local_ip}:{t.local_port}</small>}</td>
-                <td><span className={t.online ? "online" : t.status ? "warn" : "muted"}><i className="dot" />{t.online ? "在线" : t.status ? "受限" : "离线"}</span></td>
-                <td><Switch aria-label={t.name + " 本机自启"} disabled={busy} checked={enabled(t.id)}
-                  onCheckedChange={checked => handleToggle(t.id, checked)} data-agent-confirm="更改本机自启列表">
-                  <SwitchThumb/>
-                </Switch></td>
+                <td className="tunnel-node">{network.nodes[t.node]?.name ?? "#" + t.node}</td>
+                <td className="tunnel-route">
+                  {t.remote || "—"}
+                  {t.type !== "wol" && <small><ArrowRight size={14}/>{t.local_ip}:{t.local_port}</small>}
+                </td>
+                <td className="tunnel-state"><span className={t.online ? "online" : t.status ? "warn" : "muted"}><i className="dot" />{t.online ? "在线" : t.status ? "受限" : "离线"}</span></td>
+                <td className="tunnel-start">
+                  <label>
+                    <span>本机自启</span>
+                    <Switch aria-label={t.name + " 本机自启"} disabled={busy} checked={enabled(t.id)}
+                      onCheckedChange={checked => handleToggle(t.id, checked)} data-agent-confirm="更改本机自启列表">
+                      <SwitchThumb/>
+                    </Switch>
+                  </label>
+                </td>
                 <td><TunnelActions tunnel={t} network={network} busy={busy} onRun={onRun} onDelete={handleDelete} /></td>
               </tr>)}</tbody>
-            </table></div>
+            </table>
           </> : <p className="empty" role="status">
             {!network ? (networkFailed ? "账户隧道加载失败，请刷新重试" : "正在同步隧道…")
               : !network.tunnels.length ? "暂无账户隧道" : "没有匹配的隧道"}

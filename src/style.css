@@ -93,7 +93,7 @@ header { height: 76px; }
 .tunnel-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; color: var(--dim); font-size: 12px; }
 .tunnel-name strong { font-size: 15px; color: var(--ink); overflow-wrap: anywhere; }
 .local-route { grid-column: 1; display: flex; flex-wrap: wrap; gap: 2px 6px; }
-.local-route svg { display: inline-block; margin-right: 6px; vertical-align: -2px; }
+.local-route svg, .tunnel-route svg { display: inline-block; margin-right: 6px; vertical-align: -2px; }
 .local-state { grid-area: 1 / 2 / 3; }
 .local-row button { grid-area: 1 / 4 / 3; width: auto; padding-inline: 12px; }
 .local-traffic { display: grid; grid-template-columns: 0.75fr 1fr 1fr; gap: 8px; font-size: 13px; }
@@ -114,7 +114,10 @@ td { border-bottom: 1px solid var(--border); }
 td strong, .cert strong { font-size: 14px; }
 td small { font-size: 12px; }
 tr:hover td { background: var(--canvas); }
-.tunnel-note { max-width: 15em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tunnels td { white-space: normal; overflow-wrap: anywhere; }
+.tunnels .tunnel-state, .tunnels .tunnel-start, .tunnels td:last-child { white-space: nowrap; }
+.tunnel-start label { display: flex; align-items: center; justify-content: center; min-height: 44px; gap: 5px; cursor: pointer; }
+.tunnel-start label > span { display: none; color: var(--dim); font-size: 12px; }
 .tunnel-actions { display: flex; align-items: center; gap: 4px; }
 .tunnel-actions button.link { width: auto; }
 .tunnel-actions button.delete { color: light-dark(#ad3030, #ffb1b1); }
@@ -229,18 +232,44 @@ tr:hover td { background: var(--canvas); }
 .fields [data-slot="file-input"] { max-width: none; width: 100%; }
 @media (max-width: 590px) {
   .table-wrap { margin: 0; overflow: visible; }
-  table, tbody { display: block; }
-  thead { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; }
-  tbody tr { display: grid; gap: 7px 10px; padding-block: 15px; grid-template-columns: 1fr auto; border-bottom: 1px solid var(--border); }
-  td { display: block; padding: 0; border: none; white-space: normal; overflow-wrap: anywhere; }
-  td:first-child { grid-column: 1; grid-row: 1; }
-  td:nth-child(2) { color: var(--dim); }
-  td:nth-child(3) { grid-column: 1; grid-row: 3; }
-  td:nth-child(4) { grid-column: 2; grid-row: 1; text-align: right; }
-  td:nth-child(5) { grid-column: 2; grid-row: 2 / 4; display: flex; flex-direction: column; align-items: end; gap: 5px; }
-  td:nth-child(5)::before { content: "本机自启"; color: var(--dim); font-size: 12px; }
-  .tunnels td:last-child { grid-column: 1 / -1; grid-row: 4; }
-  .tunnel-actions { justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-  .tunnel-actions button.link { padding-inline: clamp(8px, 3vw, 14px); background: var(--canvas); }
-  .tunnel-note { max-width: 55vw; }
+  .table-wrap table, .table-wrap tbody { display: block; }
+  .table-wrap thead { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; }
+  .table-wrap tbody tr { display: grid; gap: 7px 10px; padding-block: 15px; grid-template-columns: 1fr auto; border-bottom: 1px solid var(--border); }
+  .table-wrap td { display: block; padding: 0; border: none; white-space: normal; overflow-wrap: anywhere; }
+  .table-wrap td:first-child { grid-column: 1; grid-row: 1; }
+  .table-wrap td:nth-child(2) { color: var(--dim); }
+  .table-wrap td:nth-child(3) { grid-column: 1; grid-row: 3; }
+  .table-wrap td:nth-child(4) { grid-column: 2; grid-row: 1; text-align: right; }
+}
+
+@container (min-width: 840px) {
+  .tunnels th:first-child { width: 21%; }
+  .tunnels th:nth-child(2) { width: 14%; }
+  .tunnels th:nth-child(n+4) { width: 1%; }
+  .tunnels th:last-child { padding-left: 20px; }
+  .tunnels .tunnel-name strong { width: 100%; }
+}
+@container (width < 840px) {
+  .tunnels, .tunnels tbody { display: block; }
+  .tunnels thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .tunnels tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "name route state" "node route state" "start actions actions"; gap: 6px 16px; padding-block: 14px; border-bottom: 1px solid var(--border); }
+  .tunnels tbody tr:first-child { border-top: 1px solid var(--border); }
+  .tunnels td { display: block; padding: 0; border: none; }
+  .tunnels td:first-child { grid-area: name; }
+  .tunnels .tunnel-node { grid-area: node; align-self: center; color: var(--dim); }
+  .tunnels .tunnel-node::before { content: "节点 "; }
+  .tunnels .tunnel-route { grid-area: route; }
+  .tunnels .tunnel-state { grid-area: state; text-align: right; }
+  .tunnels .tunnel-start { grid-area: start; }
+  .tunnel-start label { width: fit-content; }
+  .tunnel-start label > span { display: inline; }
+  .tunnels td:last-child { grid-area: actions; }
+  .tunnel-actions { gap: 8px; justify-content: end; }
+  .tunnel-actions button.link { padding-inline: 12px; background: var(--canvas); }
+}
+@container (max-width: 540px) {
+  .tunnels tbody tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name state" "node start" "route start" "actions actions"; }
+  .tunnel-start label { flex-direction: column; align-items: end; }
+  .tunnel-actions { margin-top: 5px; }
+  .tunnel-actions button.link, .tunnel-actions > span { flex: 1; justify-content: center; padding-inline: 4px; }
 }

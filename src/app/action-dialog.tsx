@@ -11,7 +11,7 @@ interface Props {
   children?: ReactNode // 表单字段
   onOpen?: () => void // 打开时还原表单状态
   onTest?: (data: FormData) => Promise<string> // 仅测试当前输入
-  onSubmit: (data: FormData) => Promise<void> // 确认操作
+  onSubmit: (data: FormData) => Promise<void | false> // 取消二次确认时保留表单
 }
 
 export function ActionDialog({ trigger, title, description, submit, className, children, onOpen, onTest, onSubmit }: Props) {
@@ -36,8 +36,9 @@ export function ActionDialog({ trigger, title, description, submit, className, c
       if (onTest && testing) {
         setResult(await onTest(data))
       } else {
-        await onSubmit(data)
-        setOpen(false)
+        if (await onSubmit(data) !== false) {
+          setOpen(false)
+        }
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "操作失败")

@@ -2,8 +2,9 @@ import { useState } from "react"
 import { Button } from "@ui-sdk/react/button"
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
 import { Activity, ArrowRight, Play, RotateCw, Square } from "lucide-react"
-import { duration, type Network, type Run, type State } from "./api"
-import { ask } from "./confirm-dialog"
+import { duration, type Network, type Run, type State } from "../api"
+import { ask } from "../confirm-dialog"
+import { TunnelActions } from "./tunnel-actions"
 
 interface Props {
   state: State // 本地启动器状态
@@ -65,17 +66,20 @@ export function Tunnels({ state, network, busy, onRun, onSettings }: Props) {
         <h2>账户隧道</h2>
         {network && <span>{network.tunnels.filter(t => t.online).length} / {network.tunnels.length} 在线　·　{selected.length} 条本机自启</span>}
       </div>
-      {network?.tunnels.length ? <div className="table-wrap"><table>
-        <thead><tr><th>名称</th><th>节点</th><th>公网 → 本地</th><th>状态</th><th>本机自启</th></tr></thead>
+      {network?.tunnels.length ? <div className="table-wrap"><table className="tunnels">
+        <thead><tr><th>名称</th><th>节点</th><th>公网 → 本地</th><th>状态</th><th>本机自启</th><th>操作</th></tr></thead>
         <tbody>{network.tunnels.map(t => <tr key={t.id}>
-          <td><strong>{t.name}</strong><small>#{t.id}　{t.type.toUpperCase()}</small></td>
+          <td><strong>{t.name}</strong><small>#{t.id}　{t.type.toUpperCase()}</small>
+            {t.note && <small className="tunnel-note" title={t.note}>{t.note}</small>}
+          </td>
           <td>{network.nodes[t.node]?.name ?? "#" + t.node}</td>
-          <td>{t.remote}<small>{t.local_ip}:{t.local_port}</small></td>
+          <td>{t.remote || "—"}{t.type !== "wol" && <small>{t.local_ip}:{t.local_port}</small>}</td>
           <td><span className={t.online ? "online" : "muted"}><i className="dot" />{t.online ? "在线" : t.status ? "受限" : "离线"}</span></td>
           <td><Switch aria-label={t.name + " 本机自启"} disabled={busy} checked={selected.includes(t.id)}
             onCheckedChange={checked => handleChange("自启", t.id, checked)} data-agent-confirm={state.pid ? undefined : "更改本机自启列表"}>
             <SwitchThumb/>
           </Switch></td>
+          <td><TunnelActions tunnel={t} network={network} onRun={onRun} /></td>
         </tr>)}</tbody>
       </table></div> : <p className="empty">{!state.configured ? "配置访问密钥后即可同步隧道" : network ? "暂无隧道" : "正在同步隧道…"}</p>}
     </>

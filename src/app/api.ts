@@ -35,6 +35,7 @@ export interface Certificate {
 export interface Tunnel {
   id: number // 隧道编号
   name: string // 隧道名称
+  note: string // 云端备注
   type: string // 隧道协议
   node: number // 节点编号
   local_ip: string // 目标地址
@@ -43,6 +44,11 @@ export interface Tunnel {
   online: boolean // 账户在线状态
   status: number // 平台限制状态
   https: string // 自动 HTTPS 设置
+  options: string // 可编辑的额外参数
+  locks: {
+    edit: boolean // 已锁定编辑
+    migrate: boolean // 已锁定迁移
+  }
 }
 
 export interface Network {

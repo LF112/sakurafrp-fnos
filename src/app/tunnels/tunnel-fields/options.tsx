@@ -23,6 +23,7 @@ export function Options({ protocol, initial }: Props) {
   const [typingDomain, setTypingDomain] = useState(false)
   const https = ["tcp", "https", "etcp"].includes(protocol)
   const bandwidth = ["tcp", "https", "udp"].includes(protocol)
+  const ipFilter = bandwidth || protocol === "http"
   const options = new Map<string, string>()
   for (const line of text.split("\n")) {
     const index = line.indexOf("=")
@@ -80,11 +81,26 @@ export function Options({ protocol, initial }: Props) {
           <Input value={options.get("bandwidth_limit") ?? ""} placeholder="如 2MB 或 512KB，留空不限速"
             onValueChange={value => handleOptions({ bandwidth_limit: value })}/>
         </Field>}
+        {ipFilter && <div className="fields">
+          <div className="option-pair">
+            <Field name="whitelist">
+              <FieldLabel>IP 白名单</FieldLabel>
+              <Input value={options.get("whitelist_ip") ?? ""} placeholder="如 192.0.2.0/24"
+                onValueChange={value => handleOptions({ whitelist_ip: value })}/>
+            </Field>
+            <Field name="blacklist">
+              <FieldLabel>IP 黑名单</FieldLabel>
+              <Input value={options.get("blacklist_ip") ?? ""} placeholder="如 192.0.2.10"
+                onValueChange={value => handleOptions({ blacklist_ip: value })}/>
+            </Field>
+          </div>
+          <small>多个地址用英文逗号分隔，设置白名单后仅允许匹配的 IP，黑名单优先</small>
+        </div>}
         <Field name="options">
           <FieldLabel>额外参数</FieldLabel>
-          <Textarea autoResize rows={3} spellCheck={false} value={text} onValueChange={setText} placeholder="每行一项，如 whitelist_ip = 192.168.1.1"/>
+          <Textarea autoResize rows={3} spellCheck={false} value={text} onValueChange={setText} placeholder="每行一项，格式为 参数名 = 值"/>
         </Field>
-        <small>与上方选项同步，原有隐藏参数会保留</small>
+        <small>与上方选项同步，原有隐藏参数会保留　<a href="https://doc.natfrp.com/frpc/manual.html" target="_blank" rel="noreferrer">参数说明</a></small>
       </div></CollapsiblePanel>
     </Collapsible>
   </>

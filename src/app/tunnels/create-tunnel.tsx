@@ -32,6 +32,7 @@ const companions = [["udp", 0], ["tcp", 1], ["tcp", 2], ["udp", 2]] as const
 
 export function CreateTunnel({ network, onRun, onCreated }: Props) {
   const [protocol, setProtocol] = useState("tcp")
+  const [remotePort, setRemotePort] = useState("")
   const [selected, setSelected] = useState<string[]>([])
   const web = protocol === "http" || protocol === "https"
 
@@ -94,6 +95,7 @@ export function CreateTunnel({ network, onRun, onCreated }: Props) {
   return <ActionDialog className="primary" trigger={<><Plus size={16}/>创建隧道</>} title="创建隧道"
     description="创建后可在列表开启本机自启" submit={selected.length ? "核对并创建" : "创建"} onOpen={() => {
       setProtocol("tcp")
+      setRemotePort("")
       setSelected([])
     }} onSubmit={handleCreate}>
     <div className="tunnel-endpoint">
@@ -104,6 +106,7 @@ export function CreateTunnel({ network, onRun, onCreated }: Props) {
       <div className="tunnel-protocol">
         <Choice name="type" label="协议" items={protocols} initial="tcp" onChange={value => {
           setProtocol(value)
+          setRemotePort("")
           setSelected([])
         }}/>
       </div>
@@ -115,9 +118,9 @@ export function CreateTunnel({ network, onRun, onCreated }: Props) {
     </Field>}
     {(protocol === "tcp" || protocol === "udp") && <Field name="remote">
       <FieldLabel>公网端口</FieldLabel>
-      <Input inputMode="numeric" pattern="[0-9]{1,5}" placeholder="留空由平台分配" />
+      <Input inputMode="numeric" pattern="[0-9]{1,5}" placeholder="留空由平台分配" value={remotePort} onValueChange={setRemotePort}/>
     </Field>}
-    <TunnelFields protocol={protocol} />
+    <TunnelFields protocol={protocol} remotePort={remotePort}/>
     {protocol === "tcp" && <Collapsible className="tunnel-details">
       <CollapsibleTrigger>批量创建{selected.length > 0 && " · 附加 " + selected.length + " 条"}</CollapsibleTrigger>
       <CollapsiblePanel keepMounted>
@@ -134,6 +137,7 @@ export function CreateTunnel({ network, onRun, onCreated }: Props) {
               placeholder={offset ? "本地端口 +" + offset : "同本地端口"}/>}
           </div>
         })}
+        <small>Moonlight 串流请在<a href="https://www.natfrp.com/remote/v2" target="_blank" rel="noreferrer">官方面板</a>配置 <a href="https://doc.natfrp.com/mux/moonlight.html" target="_blank" rel="noreferrer">Sakura Mux</a></small>
       </CollapsiblePanel>
     </Collapsible>}
   </ActionDialog>

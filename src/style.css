@@ -264,6 +264,14 @@ button.sort-load[aria-pressed="true"] { color: var(--link); }
 .fields :is(input:not([type="hidden"]), [data-slot="select-trigger"], [data-slot="password-input"], .file) { min-height: 34px; }
 .fields [data-slot="password-input-toggle"] { width: 30px; height: 30px; }
 .tunnel-endpoint { display: grid; grid-template-columns: minmax(0, 1fr) minmax(88px, .42fr); gap: 12px; }
+.local-endpoint { grid-template-columns: minmax(0, 1fr) minmax(108px, .56fr); }
+.port-input { width: 100%; max-width: none; padding-right: 3px; }
+.fields .port-input input { min-width: 0; min-height: 30px; }
+.port-input button.icon-button { min-height: 30px; height: 30px; flex: none; border: 0; color: var(--dim); background: transparent; }
+.option-switch, .access-input { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
+.access-input > button { flex: none; height: 34px; }
+.access-field .switch-label, .access-field small { margin-top: 4px; }
+.option-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; }
 .node-picker, .tunnel-protocol { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
 .node-picker [data-slot="combobox-input"] { width: 100%; min-width: 0; }
 .node-picker-head { display: flex; align-items: center; justify-content: space-between; }

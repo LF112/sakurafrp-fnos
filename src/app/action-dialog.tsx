@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type SubmitEvent } from "react"
+import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react"
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@ui-sdk/react/dialog"
 import { Button } from "@ui-sdk/react/button"
 import { ScrollRegion } from "./scroll-region"
@@ -24,6 +24,12 @@ export function ActionDialog({ trigger, title, description, submit, className, c
   const busy = pending !== null
   const [error, setError] = useState("")
   const [result, setResult] = useState("")
+  const feedback = useRef<HTMLParagraphElement>(null)
+
+  // 长表单的校验结果可能在可视区域之外
+  useEffect(() => {
+    feedback.current?.scrollIntoView({ block: "nearest" })
+  }, [error, result])
 
   /**
    * 每次打开都清除上一次的测试结果
@@ -83,8 +89,8 @@ export function ActionDialog({ trigger, title, description, submit, className, c
             <DialogDescription>{description}</DialogDescription>
             <div className="fields">
               {children}
-              {result && <p role="status" className="online">{result}</p>}
-              {error && <p role="alert" className="alert">{error}</p>}
+              {result && <p ref={feedback} role="status" className="online">{result}</p>}
+              {error && <p ref={feedback} role="alert" className="alert">{error}</p>}
             </div>
           </ScrollRegion>
           <div className="actions dialog-actions justify-end">

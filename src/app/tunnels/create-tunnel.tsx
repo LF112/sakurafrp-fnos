@@ -39,6 +39,7 @@ export function CreateTunnel({ network, onRun, onCreated }: Props) {
       remote: data.get("remote") || undefined,
       note: data.get("note") || undefined,
       options: data.get("options") || undefined,
+      access: data.get("access") || undefined,
     }, "已创建隧道")
     onCreated()
   }
@@ -48,7 +49,7 @@ export function CreateTunnel({ network, onRun, onCreated }: Props) {
     <div className="tunnel-endpoint">
       <Field name="name">
         <FieldLabel>隧道名称</FieldLabel>
-        <Input required placeholder="如 fnos" />
+        <Input required pattern="[A-Za-z0-9_]{3,20}" maxLength={20} title="3 至 20 位字母、数字或下划线" placeholder="3–20 位字母、数字或下划线"/>
       </Field>
       <div className="tunnel-protocol">
         <Choice name="type" label="协议" items={protocols} initial="tcp" onChange={setProtocol} />

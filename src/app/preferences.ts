@@ -8,6 +8,7 @@ const defaults = {
   sort: "运行状态",
   descending: false,
   noteFirst: false,
+  advanced: false,
 }
 
 type Preferences = typeof defaults
@@ -54,6 +55,7 @@ function readPreferences(): Preferences {
       sort: ["名称", "编号", "节点", "类型"].includes(values.sort) ? values.sort : defaults.sort,
       descending: values.descending === true,
       noteFirst: values.noteFirst === true,
+      advanced: values.advanced === true,
     }
   } catch {
     return defaults

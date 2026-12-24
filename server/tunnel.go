@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,7 +16,11 @@ type tunnelFields struct {
 	IP      *string `json:"local_ip"`
 	Port    *int    `json:"local_port"`
 	Options *string `json:"options"`
+	Access  *string `json:"access"`
 }
+
+// 与官方面板的创建规则一致，既有名称不受影响
+var tunnelName = regexp.MustCompile(`^[A-Za-z0-9_]{3,20}$`)
 
 type tunnelCreate struct {
 	Name   string `json:"name"`
@@ -53,8 +58,8 @@ func (m *manager) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 // HTTP(S) 使用绑定域名，端口留空时由平台分配
 func (body tunnelCreate) form() (url.Values, error) {
 	name := strings.TrimSpace(body.Name)
-	if name == "" {
-		return nil, errors.New("请填写隧道名称")
+	if !tunnelName.MatchString(name) {
+		return nil, errors.New("隧道名称应为 3 至 20 位字母、数字或下划线")
 	}
 	if body.Node == nil || *body.Node < 0 {
 		return nil, errors.New("请选择节点")
@@ -123,7 +128,7 @@ func (m *manager) handleEditTunnel(w http.ResponseWriter, r *http.Request) {
 	}
 	var result struct{ Extra string }
 	err = sakura(r.Context(), cfg.Token, "tunnel/edit", form, &result)
-	if err == nil && edit.Options != nil {
+	if err == nil && form.Has("extra") {
 		// 平台可能过滤当前协议不支持的参数
 		if !slices.Equal(normalizedOptions(result.Extra), normalizedOptions(form.Get("extra"))) {
 			err = errors.New("平台返回的额外参数与提交内容不同，请刷新后核对")
@@ -181,20 +186,51 @@ func (fields tunnelFields) fill(form url.Values, protocol, extra string) error {
 		}
 		form.Set("local_port", strconv.Itoa(*fields.Port))
 	}
+	if fields.Options == nil && fields.Access == nil {
+		return nil
+	}
+	key := accessKey(protocol)
+	visible, hidden, access := splitOptions(extra, key)
 	if fields.Options != nil {
-		visible, invalid := splitOptions(*fields.Options)
+		var invalid string
+		visible, invalid, _ = splitOptions(*fields.Options, "")
 		if invalid != "" {
 			return errors.New("额外参数格式错误或包含不支持的参数，请按每行一项填写")
 		}
-		_, hidden := splitOptions(extra)
-		form.Set("extra", strings.Trim(hidden+"\n"+visible, "\n"))
 	}
+	// 未提交保留，显式提交空串才清除，TOTP 等其他认证参数始终保留
+	if fields.Access != nil {
+		if key == "" {
+			return errors.New("此协议不支持访问密码")
+		}
+		if strings.ContainsAny(*fields.Access, "\r\n") || strings.TrimSpace(*fields.Access) != *fields.Access {
+			return errors.New("访问密码不能包含换行或首尾空格")
+		}
+		access = ""
+		if *fields.Access != "" {
+			access = key + " = " + *fields.Access
+		}
+	}
+	private := strings.Trim(hidden+"\n"+access, "\n")
+	form.Set("extra", strings.Trim(private+"\n"+visible, "\n"))
 	return nil
 }
 
+// 唤醒密码与穿透访问认证使用不同配置项
+func accessKey(protocol string) string {
+	switch protocol {
+	case "wol":
+		return "password"
+	case "tcp", "https", "etcp":
+		return "auth_pass"
+	}
+	return ""
+}
+
 // 认证密码、请求头和未知参数只在服务端保留
-func splitOptions(extra string) (string, string) {
+func splitOptions(extra, secretKey string) (string, string, string) {
 	var visible, hidden []string
+	var access string
 	for line := range strings.SplitSeq(extra, "\n") {
 		line = strings.TrimSuffix(line, "\r")
 		if strings.TrimSpace(line) == "" {
@@ -203,6 +239,10 @@ func splitOptions(extra string) (string, string) {
 		key, value, _ := strings.Cut(line, "=")
 		key = strings.ToLower(strings.TrimSpace(key))
 		value = strings.TrimSpace(value)
+		if secretKey != "" && key == secretKey {
+			access = line
+			continue
+		}
 		switch key {
 		case "auto_https", "auto_https_mode", "auto_https_policy", "auto_https_no_proto_headers",
 			"auto_https_error_code", "auto_https_error_mime", "auto_https_verify_client", "force_https",
@@ -215,7 +255,7 @@ func splitOptions(extra string) (string, string) {
 		}
 		hidden = append(hidden, line)
 	}
-	return strings.Join(visible, "\n"), strings.Join(hidden, "\n")
+	return strings.Join(visible, "\n"), strings.Join(hidden, "\n"), access
 }
 
 // 迁移是独立的云端操作，目标节点资格由 SakuraFrp 校验

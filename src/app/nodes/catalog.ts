@@ -21,11 +21,13 @@ export function listNodes(network: Network, filter: typeof allNodes, protocol?: 
     const status = offline ? "离线" : !(node.flag & 4) ? "满载" : restricted ? "无权限" : "可用"
     const region = node.flag & 8 ? "中国内地" : "境外及港澳台"
     const tier = node.vip ? "VIP" : "普通"
+    // 平台也允许名称含“多线”的节点用于公开游戏
+    const game = Boolean(node.flag & 2048) || node.name.includes("多线")
     const features = [
-      node.flag & 3 && "建站", node.flag & 32 && "UDP", node.flag & 2048 && "公开游戏",
+      node.flag & 3 && "建站", node.flag & 32 && "UDP", game && "公开游戏",
       node.flag & 256 && "需认证", node.flag & 64 && "私有",
     ].filter(Boolean).join(" · ")
-    return { ...node, id, status, tier, region, features, load: offline ? undefined : metric?.load }
+    return { ...node, id, status, tier, region, game, features, load: offline ? undefined : metric?.load }
   }).filter(node => {
     if ((protocol || filter.available) && node.status !== "可用") {
       return false
@@ -39,7 +41,7 @@ export function listNodes(network: Network, filter: typeof allNodes, protocol?: 
     if ((filter.udp || protocol === "udp" || protocol === "eudp") && !(node.flag & 32)) {
       return false
     }
-    return !filter.game || Boolean(node.flag & 2048)
+    return !filter.game || node.game
   })
   if (filter.byLoad) {
     nodes.sort((a, b) => (a.load ?? Infinity) - (b.load ?? Infinity))

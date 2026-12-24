@@ -33,7 +33,7 @@ export function TunnelActions({ tunnel, network, busy, onRun, onDelete }: Props)
    * @param data 隧道编辑表单
    */
   async function handleEdit(data: FormData) {
-    const changes: Partial<Pick<Tunnel, "note" | "local_ip" | "local_port" | "options">> = {}
+    const changes: Partial<Pick<Tunnel, "note" | "local_ip" | "local_port" | "options">> & { access?: string } = {}
     const note = String(data.get("note"))
     const ip = String(data.get("local_ip")).trim()
     const port = Number(data.get("local_port"))
@@ -47,6 +47,10 @@ export function TunnelActions({ tunnel, network, busy, onRun, onDelete }: Props)
     if (options !== initial.options) {
       changes.options = options
     }
+    const remove = data.has("removeAccess")
+    if (remove || data.get("access")) {
+      changes.access = remove ? "" : String(data.get("access"))
+    }
     const reconnect = Object.keys(changes).length > 0
     if (note !== initial.note) {
       changes.note = note
@@ -54,10 +58,11 @@ export function TunnelActions({ tunnel, network, busy, onRun, onDelete }: Props)
     if (!reconnect && changes.note === undefined) {
       throw new Error("没有需要保存的更改")
     }
-    if (reconnect && tunnel.online && !await ask({
-      title: "更新在线隧道 #" + tunnel.id + "？",
-      description: "新配置可能中断当前连接，保存后如未生效请重连该隧道",
+    if ((remove || reconnect && tunnel.online) && !await ask({
+      title: remove ? "清除隧道 #" + tunnel.id + " 的密码？" : "更新在线隧道 #" + tunnel.id + "？",
+      description: remove ? "保存后此隧道将失去密码保护，在线连接可能中断" : "新配置可能中断当前连接，保存后如未生效请重连该隧道",
       action: "确认更新",
+      danger: remove,
     })) {
       return false
     }

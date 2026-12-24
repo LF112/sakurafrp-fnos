@@ -32,6 +32,7 @@ type tunnel struct {
 	Port    int    `json:"local_port"`
 	Extra   string `json:"extra,omitempty"`
 	Options string `json:"options"`
+	HasPass bool   `json:"hasPass"`
 	HTTPS   string `json:"https"`
 	Locks   struct {
 		Edit    bool `json:"edit"`
@@ -157,7 +158,9 @@ func (m *manager) handleNetwork(w http.ResponseWriter, r *http.Request) {
 			tunnels[i].HTTPS = strings.TrimSpace(match[1])
 		}
 		// 只向前端提供可公开编辑的参数
-		tunnels[i].Options, _ = splitOptions(t.Extra)
+		options, _, access := splitOptions(t.Extra, accessKey(t.Type))
+		tunnels[i].Options = options
+		tunnels[i].HasPass = access != ""
 		tunnels[i].Extra = ""
 	}
 	respond(w, map[string]interface{}{

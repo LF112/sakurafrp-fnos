@@ -66,6 +66,7 @@ export interface Tunnel {
   status_reason: string // 平台限制原因
   https: string // 自动 HTTPS 设置
   options: string // 可编辑的额外参数
+  hasPass: boolean // 已设置访问密码，原值不下发
   locks: {
     edit: boolean // 已锁定编辑
     migrate: boolean // 已锁定迁移

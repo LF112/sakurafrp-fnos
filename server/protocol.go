@@ -43,3 +43,20 @@ func (*statsUpdate) ProtoMessage()   {}
 func (s *traffic) Reset()            { *s = traffic{} }
 func (*traffic) String() string      { return "StatsEntry" }
 func (*traffic) ProtoMessage()       {}
+
+// UpdateConfig 会整体替换这些选项，密码为空时保留原密钥
+type serviceConfig struct {
+	BypassProxy    bool   `protobuf:"varint,1,opt,name=bypass_proxy,proto3"`
+	UpdateInterval int32  `protobuf:"varint,2,opt,name=update_interval,proto3"`
+	Remote         bool   `protobuf:"varint,3,opt,name=remote_management,proto3"`
+	Password       string `protobuf:"bytes,4,opt,name=remote_management_key,proto3"`
+	TLS            bool   `protobuf:"varint,5,opt,name=frpc_force_tls,proto3"`
+	Level          string `protobuf:"bytes,6,opt,name=frpc_log_level,proto3"`
+	AllowConfig    bool   `protobuf:"varint,7,opt,name=remote_mgmt_allow_config,proto3"`
+	AllowUpdate    bool   `protobuf:"varint,8,opt,name=remote_mgmt_allow_update,proto3"`
+	TrafficOpt     int32  `protobuf:"varint,9,opt,name=frpc_traffic_opt,proto3"`
+}
+
+func (c *serviceConfig) Reset()       { *c = serviceConfig{} }
+func (*serviceConfig) String() string { return "ServiceConfig" }
+func (*serviceConfig) ProtoMessage()  {}

@@ -103,3 +103,12 @@ func (m *manager) handleReload(w http.ResponseWriter, r *http.Request) {
 	defer m.Unlock()
 	respond(w, true, m.invoke(r.Context(), "ReloadTunnels", &emptypb.Empty{}))
 }
+
+// 新密码仅通过私有套接字交给启动器派生密钥，避免出现在进程参数中
+func (m *manager) updateService(ctx context.Context, cfg settings, password string) error {
+	return m.invoke(ctx, "UpdateConfig", &serviceConfig{
+		BypassProxy: cfg.Proxy != "system", UpdateInterval: cfg.UpdateInterval,
+		Remote: cfg.Remote, Password: password, AllowConfig: cfg.AllowConfig, AllowUpdate: cfg.AllowUpdate,
+		TLS: cfg.TLS, Level: cfg.Level, TrafficOpt: cfg.TrafficOpt,
+	})
+}

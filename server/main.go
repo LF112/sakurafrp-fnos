@@ -62,6 +62,8 @@ func main() {
 	mux.HandleFunc("GET "+prefix+"/api/network", m.handleNetwork)
 	mux.HandleFunc("POST "+prefix+"/api/service", m.handleService)
 	mux.HandleFunc("POST "+prefix+"/api/settings", m.handleSettings)
+	mux.HandleFunc("POST "+prefix+"/api/remote", m.handleRemote)
+	mux.HandleFunc("POST "+prefix+"/api/password", m.handlePassword)
 	mux.HandleFunc("POST "+prefix+"/api/tunnel", m.handleTunnel)
 	mux.HandleFunc("POST "+prefix+"/api/tunnel/reload", m.handleReload)
 	mux.HandleFunc("POST "+prefix+"/api/tunnel/create", m.handleCreateTunnel)

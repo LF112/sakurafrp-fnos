@@ -28,19 +28,34 @@ type launcher struct {
 }
 
 type settings struct {
-	Token   string `json:"token,omitempty"`
-	Tunnels []int  `json:"auto_start_tunnels"`
-	Level   string `json:"frpc_log_level"`
-	TLS     bool   `json:"frpc_force_tls"`
-	Remote  bool   `json:"remote_management"`
-	Port    int    `json:"webui_port"`
-	Version string `json:"version"`
-	Frpc    string `json:"last_frpc_version"`
+	publicSettings
+	WebPassword    string `json:"webui_pass"`
+	RemoteKey      string `json:"remote_management_key"`
+	AllowConfig    bool   `json:"remote_management_allow_config"`
+	AllowUpdate    bool   `json:"remote_management_allow_update"`
+	Proxy          string `json:"api_proxy"`
+	UpdateInterval int32  `json:"update_interval"`
+	Token          string `json:"token,omitempty"`
+}
+
+// 状态接口只返回这组公开字段
+type publicSettings struct {
+	Tunnels    []int  `json:"auto_start_tunnels"`
+	Level      string `json:"frpc_log_level"`
+	TLS        bool   `json:"frpc_force_tls"`
+	TrafficOpt int32  `json:"frpc_traffic_opt"`
+	Remote     bool   `json:"remote_management"`
+	Port       int    `json:"webui_port"`
+	Version    string `json:"version"`
+	Frpc       string `json:"last_frpc_version"`
 }
 
 // 使用官方启动器的配置作为唯一数据源
 func readSettings() (settings, error) {
-	cfg := settings{Level: "info", Port: -1, Tunnels: []int{}}
+	cfg := settings{
+		publicSettings: publicSettings{Level: "info", Port: -1, Tunnels: []int{}},
+		UpdateInterval: -1, AllowConfig: true, AllowUpdate: true,
+	}
 	data, err := os.ReadFile("config.json")
 	if errors.Is(err, os.ErrNotExist) {
 		return cfg, nil
@@ -193,8 +208,7 @@ func (m *manager) handleState(w http.ResponseWriter, r *http.Request) {
 		respond(w, nil, err)
 		return
 	}
-	token := cfg.Token
-	cfg.Token = ""
+	remotePassword := cfg.savedPassword()
 	var pid int
 	var since int64
 	var local map[int32]*localTunnel
@@ -206,23 +220,29 @@ func (m *manager) handleState(w http.ResponseWriter, r *http.Request) {
 		stats = m.child.stats
 	}
 	respond(w, map[string]interface{}{
-		"pid": pid, "since": since, "failure": m.failure, "configured": token != "", "settings": cfg,
+		"pid": pid, "since": since, "failure": m.failure, "configured": cfg.Token != "", "settings": cfg.publicSettings,
+		"remoteConfigured": cfg.RemoteKey != "", "remoteSaved": remotePassword != "", "webuiConfigured": cfg.WebPassword != "",
 		"local": local, "traffic": stats,
-		"logs": recentLogs(token), "certificates": certs, "providers": m.providerList(),
+		"logs": recentLogs(cfg.Token, cfg.WebPassword, remotePassword, cfg.RemoteKey), "certificates": certs, "providers": m.providerList(),
 	}, nil)
 }
 
-// 只改动面板管理的字段，保留远程管理和 Web UI 的原始配置
+// 运行中通过本机接口更新 frpc 选项，替换访问密钥才需要重启
 func (m *manager) handleSettings(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Token, Level string
 		TLS          bool
+		TrafficOpt   *int32
 	}
 	if !decode(w, r, &body) {
 		return
 	}
 	if !slices.Contains([]string{"info", "warn", "error", "debug", "trace"}, body.Level) {
 		http.Error(w, "日志级别无效", 400)
+		return
+	}
+	if body.TrafficOpt != nil && (*body.TrafficOpt < 0 || *body.TrafficOpt > 10) {
+		http.Error(w, "连接优化策略无效", 400)
 		return
 	}
 	body.Token = strings.TrimSpace(body.Token)
@@ -235,6 +255,19 @@ func (m *manager) handleSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	m.Lock()
 	defer m.Unlock()
+	if m.child != nil && body.Token == "" {
+		cfg, err := readSettings()
+		if err != nil {
+			respond(w, nil, err)
+			return
+		}
+		cfg.Level, cfg.TLS = body.Level, body.TLS
+		if body.TrafficOpt != nil {
+			cfg.TrafficOpt = *body.TrafficOpt
+		}
+		respond(w, true, m.updateService(r.Context(), cfg, ""))
+		return
+	}
 	err := m.updateConfig(func(raw map[string]json.RawMessage) error {
 		if body.Token != "" {
 			var old string
@@ -246,6 +279,9 @@ func (m *manager) handleSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		raw["frpc_log_level"], _ = json.Marshal(body.Level)
 		raw["frpc_force_tls"], _ = json.Marshal(body.TLS)
+		if body.TrafficOpt != nil {
+			raw["frpc_traffic_opt"], _ = json.Marshal(*body.TrafficOpt)
+		}
 		return nil
 	})
 	respond(w, true, err)
@@ -277,7 +313,7 @@ func (m *manager) updateConfig(change func(map[string]json.RawMessage) error) er
 var sensitive = regexp.MustCompile(`(?i)密钥|密码|口令|token|pass(word)?[ :=]|authorization|webui.+https?://`)
 
 // 仅读取最近日志的末尾，过滤登录和凭据行
-func recentLogs(token string) []string {
+func recentLogs(secrets ...string) []string {
 	files, _ := filepath.Glob("Logs/natfrp-service.*.log")
 	lines := []string{}
 	if len(files) == 0 {
@@ -294,8 +330,10 @@ func recentLogs(token string) []string {
 		if line == "" || sensitive.MatchString(line) {
 			continue
 		}
-		if token != "" {
-			line = strings.ReplaceAll(line, token, "***")
+		for _, secret := range secrets {
+			if secret != "" {
+				line = strings.ReplaceAll(line, secret, "***")
+			}
 		}
 		lines = append(lines, line)
 	}

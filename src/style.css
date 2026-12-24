@@ -129,7 +129,7 @@ main { min-width: 0; min-height: 0; background: var(--surface); }
 .notice { color: var(--green); background: light-dark(#eaf8ef, #1c372d); }
 .alert { color: var(--red); background: light-dark(#fff0ef, #3e292b); }
 :is(.notice, .alert) > svg { flex: none; }
-.alert button { margin-left: auto; }
+:is(.notice, .alert) button { margin-left: auto; }
 .empty-state {
   display: grid; place-items: center; align-content: center; gap: 8px; min-height: 156px; padding: 24px 12px;
   border: 1px dashed var(--stroke); border-radius: 12px; text-align: center; color: var(--dim);

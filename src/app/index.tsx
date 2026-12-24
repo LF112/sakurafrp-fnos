@@ -27,6 +27,11 @@ const pages = [
   ["设置", Settings2],
 ] as const
 
+interface Report {
+  text: string // 需要手动关闭的操作结果
+  warning: boolean // 部分成功或仍需处理
+}
+
 export function App() {
   const preferences = useBrowserPreferences()
   const [small, setSmall] = useState(compact.matches)
@@ -36,7 +41,7 @@ export function App() {
   const { state, network, networkFailed, error, loading, busy, handleRefresh, run } = useManager(["概览", "隧道", "日志"].includes(page))
   const [dismissed, setDismissed] = useState<Error>()
   const [notice, setNotice] = useState("")
-  const [warning, setWarning] = useState("")
+  const [report, setReport] = useState<Report>()
   const problem = error !== dismissed ? error?.message : undefined
 
   useEffect(() => {
@@ -60,18 +65,19 @@ export function App() {
   async function handleRun(path: string, data: object, message: string) {
     const result = await run(path, data)
     if (result !== true && "created" in result) {
-      const summary = "已创建 " + result.created.length + " 条隧道　" +
-        result.created.map(t => t.name + " #" + t.id + " · " + t.remote).join("，")
-      if (result.warning) {
-        setWarning(summary + "　" + result.warning)
-        setNotice("")
-      } else {
-        setNotice(summary)
+      const lines = ["已创建 " + result.created.length + " 条隧道"]
+      for (const t of result.created) {
+        lines.push(t.name + "　#" + t.id + "　" + (t.remote || "未返回公网端口"))
       }
+      if (result.warning) {
+        lines.push(result.warning)
+      }
+      setReport({ text: lines.join("\n"), warning: Boolean(result.warning) })
+      setNotice("")
     } else if (result !== true && "id" in result) {
       setNotice(message + " #" + result.id + (result.remote ? "　·　" + result.remote : ""))
     } else if (result !== true && result.warning) {
-      setWarning(message + "，" + result.warning)
+      setReport({ text: message + "，" + result.warning, warning: true })
       setNotice("")
     } else {
       setNotice(message)
@@ -125,9 +131,10 @@ export function App() {
       <main key={page} className={page === "日志" ? "log-workspace" : undefined}>
         <ScrollRegion className="page-scroll">
           {notice && <div className="notice" role="status"><CircleCheck size={17}/>{notice}</div>}
-          {warning && <div className="alert" role="alert">
-            <CircleAlert size={17}/>{warning}
-            <Button className="icon-button" aria-label="关闭操作提醒" onClick={() => setWarning("")}><X size={15}/></Button>
+          {report && <div className={report.warning ? "alert" : "notice"} role={report.warning ? "alert" : "status"}>
+            {report.warning ? <CircleAlert size={17}/> : <CircleCheck size={17}/>}
+            <span className="whitespace-pre-line">{report.text}</span>
+            <Button className="icon-button" aria-label="关闭操作提醒" onClick={() => setReport(undefined)}><X size={15}/></Button>
           </div>}
           {(problem || state?.failure) && <div className="alert" role="alert">
             <CircleAlert size={17}/>{problem || state?.failure}

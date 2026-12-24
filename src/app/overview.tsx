@@ -65,7 +65,10 @@ export function Overview({ state, network, busy, refresh, onRun, onSettings, onL
           <div className="title-line"><h2>SakuraFrp 启动器</h2>
             <span className={state.pid ? "online" : "muted"}><i className="dot"/>{state.pid ? "运行中" : "已停止"}</span>
           </div>
-          <small>v{state.settings.version || "3.1.9"}{state.pid > 0 && <>　·　PID {state.pid}　·　{duration(state.since)}</>}</small>
+          <small>
+            <span>v{state.settings.version || "3.1.9"}{state.pid > 0 && "　·　PID " + state.pid}</span>
+            {state.pid > 0 && <span>{duration(state.since)}</span>}
+          </small>
         </div>
         <div className="actions">
           {!state.configured ? <Button className="primary" onClick={onSettings}><KeyRound size={15}/>配置访问密钥</Button>

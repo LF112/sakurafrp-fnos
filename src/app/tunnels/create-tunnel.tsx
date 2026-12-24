@@ -99,7 +99,7 @@ export function CreateTunnel({ network, onRun, onCreated }: Props) {
     <div className="tunnel-endpoint">
       <Field name="name">
         <FieldLabel>隧道名称</FieldLabel>
-        <Input required pattern="[A-Za-z0-9_]{3,20}" maxLength={20} title="3 至 20 位字母、数字或下划线" placeholder="3–20 位字母、数字或下划线"/>
+        <Input required pattern="[A-Za-z0-9_]{3,20}" maxLength={20} title="3 至 20 位字母、数字或下划线" placeholder="3–20 位，如 my_nas"/>
       </Field>
       <div className="tunnel-protocol">
         <Choice name="type" label="协议" items={protocols} initial="tcp" onChange={value => {

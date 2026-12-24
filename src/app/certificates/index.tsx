@@ -9,6 +9,7 @@ import { Choice } from "../choice"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs"
 import { ProviderDialog } from "./provider-dialog"
 import { ProviderRow } from "./provider-row"
+import { providerKinds } from "./provider-kinds"
 import { Upload } from "../upload"
 
 interface Props {
@@ -20,7 +21,7 @@ interface Props {
 
 export function Certificates({ certificates, providers, tunnels, onRun }: Props) {
   const [tab, setTab] = useState("local")
-  const choices = Object.fromEntries(providers.map(p => [p.id, p.name + " · " + p.kind]))
+  const choices = Object.fromEntries(providers.map(p => [p.id, p.name + " · " + providerKinds[p.kind]]))
   const targets: Record<string, string> = { "0": "仅本地，不修改云端" }
   for (const tunnel of tunnels) {
     if (["https", "tcp"].includes(tunnel.type)) {

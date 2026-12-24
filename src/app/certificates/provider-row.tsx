@@ -4,6 +4,7 @@ import { Globe, Trash2 } from "lucide-react"
 import { request, type Provider, type Run } from "../api"
 import { ActionDialog } from "../action-dialog"
 import { ProviderDialog } from "./provider-dialog"
+import { providerKinds } from "./provider-kinds"
 
 interface Props {
   provider: Provider // 已添加的服务商
@@ -48,7 +49,7 @@ export function ProviderRow({ provider, count, onRun }: Props) {
       <Globe className="cert-icon" size={21}/>
       <div className="grow min-w-0">
         <strong>{provider.name}</strong>
-        <small>{provider.kind}　·　{count} 个续期任务</small>
+        <small>{providerKinds[provider.kind]}　·　{count} 个续期任务</small>
         {result && <small role="status" className="online">{result}</small>}
         {error && <small role="alert" className="warn">{error}</small>}
       </div>

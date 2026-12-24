@@ -9,11 +9,12 @@ interface Props {
   submit: string // 确认按钮
   className?: string // 入口样式
   children?: ReactNode // 表单字段
+  onOpen?: () => void // 打开时还原表单状态
   onTest?: (data: FormData) => Promise<string> // 仅测试当前输入
   onSubmit: (data: FormData) => Promise<void> // 确认操作
 }
 
-export function ActionDialog({ trigger, title, description, submit, className, children, onTest, onSubmit }: Props) {
+export function ActionDialog({ trigger, title, description, submit, className, children, onOpen, onTest, onSubmit }: Props) {
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState<"test" | "submit" | null>(null)
   const busy = pending !== null
@@ -48,6 +49,9 @@ export function ActionDialog({ trigger, title, description, submit, className, c
   return (
     <Dialog open={open} onOpenChange={value => {
       if (busy) return
+      if (value) {
+        onOpen?.()
+      }
       setOpen(value)
       setResult("")
       setError("")
@@ -57,7 +61,10 @@ export function ActionDialog({ trigger, title, description, submit, className, c
       <DialogContent className="modal">
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
-        <form onSubmit={handleSubmit} onInput={() => setResult("")} className="fields">
+        <form onSubmit={handleSubmit} onInput={() => {
+          setResult("")
+          setError("")
+        }} className="fields">
           {children}
           {result && <p role="status" className="online">{result}</p>}
           {error && <p role="alert" className="alert">{error}</p>}

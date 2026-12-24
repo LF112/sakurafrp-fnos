@@ -33,7 +33,12 @@ appcenter-cli list
 | --- | --- | --- |
 | Cloudflare | API Token | 查询区域列表 |
 | 阿里云 DNS | AccessKey ID、AccessKey Secret | DescribeDomains |
-| 腾讯云 DNSPod | SecretId、SecretKey | DescribeDomainList |
+| 腾讯云 DNSPod · API 3.0 | SecretId、SecretKey | DescribeDomainList |
+| DNSPod Token | Token ID、Token | Domain.List |
+
+腾讯云推荐使用 API 3.0，在「访问管理」→「API 密钥管理」获取成对的 SecretId 和 SecretKey。数字 AppID 不能代替 SecretId。
+
+如果使用 [DNSPod Token](https://docs.dnspod.cn/account/dnspod-token/)，选择「DNSPod Token」，将数字 ID 和 Token 分别填入两个输入框。传统接口仅支持主账号。已添加的腾讯云服务商可直接在「编辑」中切换类型，重新填写两项凭据后测试并保存，原续期任务继续关联该服务商。
 
 管理器通过 DNS-01 验证申请证书。剩余有效期进入最后三分之一后自动续期，两次尝试至少间隔 12 小时。申请进度和错误显示在证书列表中。
 

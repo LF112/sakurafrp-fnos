@@ -6,17 +6,25 @@ import { request, type Provider, type Run } from "../api"
 import { ActionDialog } from "../action-dialog"
 import { Choice } from "../choice"
 import { Secret } from "../secret"
+import { dnsPodKinds, providerKinds } from "./provider-kinds"
 
 interface Props {
-  provider?: Provider // 编辑时保留原服务商类型
+  provider?: Provider // 已保存的服务商
   onRun: Run // 保存设置
 }
 
-// 与后端支持的 DNS-01 验证方式一致
-const kinds = { Cloudflare: "Cloudflare", "阿里云": "阿里云 DNS", "腾讯云": "腾讯云 DNSPod" }
+// 每种认证方式对应的标识和密钥
+const fields: Record<string, [string, string]> = {
+  Cloudflare: ["", "API Token"],
+  "阿里云": ["AccessKey ID", "AccessKey Secret"],
+  "腾讯云": ["SecretId", "SecretKey"],
+  DNSPod: ["Token ID", "Token"],
+}
 
 export function ProviderDialog({ provider, onRun }: Props) {
   const [kind, setKind] = useState(provider?.kind ?? "Cloudflare")
+  const [access, secret] = fields[kind]
+  const keep = provider?.kind === kind
 
   /**
    * 仅提交用户刚输入的凭据，原值由服务端保留
@@ -47,12 +55,14 @@ export function ProviderDialog({ provider, onRun }: Props) {
     <ActionDialog title={provider ? "编辑服务商 · " + provider.name : "添加 DNS 服务商"}
       trigger={provider ? "编辑" : <><Plus size={16}/>添加</>} className={provider ? "link" : "primary"}
       description="申请证书需要 DNS 记录编辑权限，测试仅读取域名列表"
-      submit="保存" onSubmit={handleSave} onTest={handleTest}>
+      submit="保存" onSubmit={handleSave} onTest={handleTest} onOpen={() => setKind(provider?.kind ?? "Cloudflare")}>
       <Field name="name"><FieldLabel>名称</FieldLabel><Input required defaultValue={provider?.name} placeholder="如 个人账户" /></Field>
-      {provider ? <span className="muted">类型　{provider.kind}</span> :
-        <Choice label="类型" name="kind" items={kinds} initial={kind} onChange={setKind} />}
-      {kind !== "Cloudflare" && <Secret key={kind + "-id"} name="access" label={kind === "阿里云" ? "AccessKey ID" : "SecretId"} optional={!!provider} />}
-      <Secret key={kind} name="secret" label={kind === "Cloudflare" ? "API Token" : kind === "阿里云" ? "AccessKey Secret" : "SecretKey"} optional={!!provider} />
+      {provider && !(provider.kind in dnsPodKinds) ? <span className="muted">类型　{providerKinds[kind]}</span> :
+        <Choice label="类型" name="kind" items={provider ? dnsPodKinds : providerKinds} initial={kind} onChange={setKind} />}
+      {kind === "腾讯云" && <small>请使用腾讯云 API 密钥，AppID 不能代替 SecretId</small>}
+      {kind === "DNSPod" && <small>仅支持主账号，ID 和 Token 分开填写</small>}
+      {access && <Secret key={kind + "-id"} name="access" label={access} optional={keep} />}
+      <Secret key={kind} name="secret" label={secret} optional={keep} />
     </ActionDialog>
   )
 }

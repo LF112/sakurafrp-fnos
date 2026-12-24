@@ -1,5 +1,5 @@
 appname               = sakurafrp
-version               = 1.4.0
+version               = 1.4.1
 display_name          = SakuraFrp
 desc                  = 管理 SakuraFrp 隧道、节点与 HTTPS 证书，支持 ACME 自动续期及加密备份
 platform              = x86
@@ -11,7 +11,7 @@ os_min_version        = 1.2.0401
 desktop_uidir         = ui
 desktop_applaunchname = sakurafrp.main
 micro_app             = true
-changelog             = 支持单独启停本机隧道、查看连接数和流量、筛选日志、热更新连接设置及查看已保存的远程控制密码
+changelog             = 优化隧道搜索、运行统计和窄窗口布局，用颜色和图标区分启动、重启与停止操作
 ctl_stop              = true
 checkport             = false
 disable_authorization_path = true

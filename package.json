@@ -1,0 +1,30 @@
+{
+  "name": "sakurafrp-fnos",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "rsbuild dev",
+    "check": "tsc --noEmit",
+    "build": "rsbuild build",
+    "pack": "bash scripts/package.sh"
+  },
+  "dependencies": {
+    "@ui-sdk/core": "^0.1.0-beta.26",
+    "@ui-sdk/react": "^0.1.0-beta.26",
+    "lucide-react": "^1.96.0",
+    "react": "19",
+    "react-dom": "19"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@rsbuild/core": "^2.3.10",
+    "@rsbuild/plugin-react": "^2.1.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2"
+  }
+}

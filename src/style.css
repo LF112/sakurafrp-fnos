@@ -1,0 +1,13 @@
+@import "@ui-sdk/core/layer.css";
+@import "tailwindcss";
+@import "@ui-sdk/core/web.css" layer(components);
+
+:root {
+  --ui-primary: #1864d9;
+  --ui-primary-foreground: white;
+  --ui-radius: 7px;
+  --ui-font-sans: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-family: var(--ui-font-sans);
+  color: var(--ui-foreground);
+  background: var(--ui-background);
+}

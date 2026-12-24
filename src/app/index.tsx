@@ -7,6 +7,7 @@ import { Tunnels } from "./tunnels"
 import { Nodes } from "./nodes"
 import { Certificates } from "./certificates"
 import { Settings } from "./settings"
+import { ConfirmDialog } from "./confirm-dialog"
 
 // 飞牛窗口缩小时切换为顶部标签
 const compact = window.matchMedia("(max-width: 720px)")
@@ -138,6 +139,7 @@ export function App() {
           </TabsPanel>
         </>}
       </main>
+      <ConfirmDialog />
     </Tabs>
   )
 }

@@ -5,6 +5,7 @@ import { Download, UploadCloud } from "lucide-react"
 import { request, type Run, type State } from "./api"
 import { ActionDialog } from "./action-dialog"
 import { Choice } from "./choice"
+import { ask } from "./confirm-dialog"
 import { Secret } from "./secret"
 import { Upload } from "./upload"
 
@@ -26,7 +27,11 @@ export function Settings({ state, onRun }: Props) {
     event.preventDefault()
     const form = event.currentTarget
     const data = new FormData(form)
-    if (state.pid && !window.confirm("保存将重启启动器，所有本机隧道会短暂断开，继续吗？")) return
+    if (state.pid && !await ask({
+      title: "保存设置并重启启动器？",
+      description: "所有本机隧道会短暂断开，更换密钥后需重新选择自启隧道",
+      action: "保存并重启",
+    })) return
     setSaving(true)
     setError("")
     try {
@@ -76,7 +81,7 @@ export function Settings({ state, onRun }: Props) {
           <Switch name="tls" defaultChecked={cfg.frpc_force_tls}><SwitchThumb/></Switch>
         </label>
         {error && <p role="alert" className="alert">{error}</p>}
-        <Button type="submit" className="primary justify-self-start" disabled={saving} data-agent-confirm="修改启动器配置">{saving ? "保存中…" : "保存设置"}</Button>
+        <Button type="submit" className="primary justify-self-start" disabled={saving} data-agent-confirm={state.pid ? undefined : "修改启动器配置"}>{saving ? "保存中…" : "保存设置"}</Button>
       </form>
       <hr/>
       <h2>备份与恢复</h2>

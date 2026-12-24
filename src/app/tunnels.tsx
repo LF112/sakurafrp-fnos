@@ -3,6 +3,7 @@ import { Button } from "@ui-sdk/react/button"
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
 import { Activity, ArrowRight, Play, RotateCw, Square } from "lucide-react"
 import { duration, type Network, type Run, type State } from "./api"
+import { ask } from "./confirm-dialog"
 
 interface Props {
   state: State // 本地启动器状态
@@ -23,13 +24,19 @@ export function Tunnels({ state, network, busy, onRun, onSettings }: Props) {
    * @param enabled 是否加入自启
    */
   async function handleChange(action: string, id?: number, enabled?: boolean) {
-    if (state.pid && !window.confirm(action === "停止" ? "停止所有本机隧道？远程访问可能中断" : "将重启启动器，所有本机隧道会短暂断开，继续吗？")) return
+    const stop = action === "停止"
+    if (state.pid && !await ask({
+      title: id ? (enabled ? "开启" : "关闭") + "隧道 #" + id + " 的本机自启？" : action + "启动器？",
+      description: stop ? "所有本机隧道将停止，远程访问可能中断" : "启动器将重启，所有本机隧道会短暂断开",
+      action: id ? "更新并重启" : "确认" + action,
+      danger: stop,
+    })) return
     setError("")
     try {
       if (id) {
         await onRun("tunnel", { id, enabled }, "已更新本机自启")
       } else {
-        await onRun("service", { action: state.pid ? action === "停止" ? "stop" : "restart" : "start" }, "已" + action + "启动器")
+        await onRun("service", { action: state.pid ? stop ? "stop" : "restart" : "start" }, "已" + action + "启动器")
       }
     } catch (reason) {
       setError(String(reason))
@@ -48,8 +55,8 @@ export function Tunnels({ state, network, busy, onRun, onSettings }: Props) {
         </div>
         <div className="actions">
           {!state.configured ? <Button className="primary" onClick={onSettings}>前往设置<ArrowRight size={15}/></Button> : state.pid ? <>
-            <Button disabled={busy} onClick={() => handleChange("重启")} data-agent-confirm="重启全部本机隧道"><RotateCw size={14}/>重启</Button>
-            <Button disabled={busy} onClick={() => handleChange("停止")} data-agent-confirm="停止全部本机隧道"><Square size={13}/>停止</Button>
+            <Button disabled={busy} onClick={() => handleChange("重启")}><RotateCw size={14}/>重启</Button>
+            <Button disabled={busy} onClick={() => handleChange("停止")}><Square size={13}/>停止</Button>
           </> : <Button disabled={busy} className="primary" onClick={() => handleChange("启动")}><Play size={14}/>启动</Button>}
         </div>
       </section>
@@ -66,7 +73,7 @@ export function Tunnels({ state, network, busy, onRun, onSettings }: Props) {
           <td>{t.remote}<small>{t.local_ip}:{t.local_port}</small></td>
           <td><span className={t.online ? "online" : "muted"}><i className="dot" />{t.online ? "在线" : t.status ? "受限" : "离线"}</span></td>
           <td><Switch aria-label={t.name + " 本机自启"} disabled={busy} checked={selected.includes(t.id)}
-            onCheckedChange={checked => handleChange("自启", t.id, checked)} data-agent-confirm="更改本机自启列表">
+            onCheckedChange={checked => handleChange("自启", t.id, checked)} data-agent-confirm={state.pid ? undefined : "更改本机自启列表"}>
             <SwitchThumb/>
           </Switch></td>
         </tr>)}</tbody>

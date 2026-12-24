@@ -130,7 +130,7 @@ type ActionResult = true | Pick<Tunnel, "id" | "remote"> | {
 }
 
 /**
- * 概览和隧道页加快本机状态刷新，账户数据独立更新
+ * 概览、隧道与日志页加快本机状态刷新，账户数据独立更新
  * @param live 是否需要本机实时统计
  */
 export function useManager(live: boolean) {

@@ -9,6 +9,8 @@ const defaults = {
   descending: false,
   noteFirst: false,
   advanced: false,
+  wrap: true,
+  newestFirst: true,
 }
 
 type Preferences = typeof defaults
@@ -56,6 +58,8 @@ function readPreferences(): Preferences {
       descending: values.descending === true,
       noteFirst: values.noteFirst === true,
       advanced: values.advanced === true,
+      wrap: values.wrap !== false,
+      newestFirst: values.newestFirst !== false,
     }
   } catch {
     return defaults

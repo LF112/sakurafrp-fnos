@@ -10,6 +10,7 @@ import { Choice } from "../choice"
 import { ask } from "../confirm-dialog"
 import { Secret } from "../secret"
 import { Upload } from "../upload"
+import { download } from "../download"
 import { RemoteControl } from "./remote-control"
 
 interface Props {
@@ -65,12 +66,7 @@ export function Settings({ state, onRun, refresh, onConnected }: Props) {
    */
   async function handleBackup(data: FormData) {
     const response = await backup.trigger({ password: data.get("password") })
-    const url = URL.createObjectURL(await response.blob())
-    const link = document.createElement("a")
-    link.href = url
-    link.download = "sakurafrp-" + new Date().toISOString().slice(0, 10) + ".age"
-    link.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    download(await response.blob(), "age")
   }
 
   /**

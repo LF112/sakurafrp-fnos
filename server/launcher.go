@@ -310,7 +310,7 @@ func (m *manager) updateConfig(change func(map[string]json.RawMessage) error) er
 	})
 }
 
-var sensitive = regexp.MustCompile(`(?i)密钥|密码|口令|token|pass(word)?[ :=]|authorization|webui.+https?://`)
+var sensitive = regexp.MustCompile(`(?i)密钥|密码|口令|访问码|token|auth_totp|pass(word)?[ :=]|authorization|webui.+https?://`)
 
 // 仅读取最近日志的末尾，过滤登录和凭据行
 func recentLogs(secrets ...string) []string {

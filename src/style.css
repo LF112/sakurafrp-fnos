@@ -232,18 +232,22 @@ button.sort-load[aria-pressed="true"] { color: var(--link); }
 .log-scroll { --content-padding: 8px 14px; }
 .log-scroll > [data-slot="scroll-area-viewport"] { overscroll-behavior-y: auto; }
 .log-head, .log-foot { justify-content: space-between; padding: 10px 14px; gap: 8px; background: var(--inset); }
-.log-head { border-bottom: 1px solid var(--line); }
+.log-head { border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .log-head > div { gap: 7px; }
+.log-head .actions { gap: 12px; }
 .log-head > div > svg { color: var(--dim); }
 .log-head h2 { font-size: 14px; }
 .logs { font: 12px/1.8 var(--ui-font-mono); }
 .logs[data-wrap="false"] { width: max-content; min-width: 100%; }
 .logs li { padding-block: 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.logs li[data-level="E"] { color: var(--red); }
+.logs li[data-level="W"] { color: var(--amber); }
 .logs[data-wrap="false"] li { white-space: pre; }
-.log-foot { font-size: 12px; color: var(--dim); border-top: 1px solid var(--line); }
+.log-foot { padding-block: 5px; flex-wrap: wrap; font-size: 12px; color: var(--dim); border-top: 1px solid var(--line); }
+.log-foot button { font-size: 12px; }
 .log-panel .empty-state { border: 0; }
 /* 为工具栏留足空间时固定日志表头，矮窗口或有提示时改由整页滚动 */
-@container log-workspace (min-height: 260px) {
+@container log-workspace (min-height: 350px) {
   .log-page:not([hidden]) { max-height: 100cqh; padding-bottom: var(--gutter); }
   :is(.notice, .alert) ~ .log-page:not([hidden]) { max-height: none; }
 }
@@ -346,6 +350,9 @@ button.sort-load[aria-pressed="true"] { color: var(--link); }
   .cert .grow { flex-basis: calc(100% - 48px); }
   .cert .actions { margin-left: auto; }
   .settings { padding: 14px; }
+  .log-head, .log-foot { padding-inline: 10px; }
+  .log-head .actions { width: 100%; justify-content: space-between; gap: 6px; }
+  .log-scroll { --content-padding: 8px 10px; }
 }
 @media (max-width: 365px) {
   :root { --gutter: 10px; }

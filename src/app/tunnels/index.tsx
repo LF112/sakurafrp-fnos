@@ -26,6 +26,7 @@ interface Props {
   view: string // 当前隧道视图
   onViewChange: (value: string) => void // 切换本机或账户
   onOverview: () => void // 返回概览管理启动器
+  onLogs: (name: string) => void // 查看隧道日志
   refresh: ReactNode // 刷新入口
   onSettings: () => void // 打开设置
 }
@@ -33,7 +34,7 @@ interface Props {
 // 同名隧道按编号稳定排序，含数字的名称按自然顺序比较
 const names = new Intl.Collator("zh-CN", { numeric: true })
 
-export function Tunnels({ state, network, networkFailed, busy, view, onViewChange, refresh, onRun, onSettings, onOverview }: Props) {
+export function Tunnels({ state, network, networkFailed, busy, view, onViewChange, refresh, onRun, onSettings, onOverview, onLogs }: Props) {
   const [error, setError] = useState("")
   const [query, setQuery] = useState("")
   const [protocol, setProtocol] = useState("全部协议")
@@ -189,7 +190,7 @@ export function Tunnels({ state, network, networkFailed, busy, view, onViewChang
         <Button className="link" onClick={handleReset}>清除筛选</Button>
       </div>}
       <TabsPanel value="local">
-        <LocalTunnels state={state} tunnels={local.filter(matches).sort(compare)} nodes={nodes} busy={busy} onToggle={handleToggle} onOverview={onOverview}/>
+        <LocalTunnels state={state} tunnels={local.filter(matches).sort(compare)} nodes={nodes} busy={busy} onToggle={handleToggle} onOverview={onOverview} onLogs={onLogs}/>
       </TabsPanel>
       <TabsPanel value="account">
         {network && tunnels.length ? <>

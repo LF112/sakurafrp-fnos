@@ -32,7 +32,8 @@ export function App() {
   const [small, setSmall] = useState(compact.matches)
   const [page, setPage] = useState("概览")
   const [view, setView] = useState("local")
-  const { state, network, networkFailed, error, loading, busy, handleRefresh, run } = useManager(page === "概览" || page === "隧道")
+  const [logQuery, setLogQuery] = useState("")
+  const { state, network, networkFailed, error, loading, busy, handleRefresh, run } = useManager(["概览", "隧道", "日志"].includes(page))
   const [dismissed, setDismissed] = useState<Error>()
   const [notice, setNotice] = useState("")
   const [warning, setWarning] = useState("")
@@ -96,12 +97,22 @@ export function App() {
   // 配置入口统一返回连接设置
   const handleSettings = () => handleNavigate("设置")
 
+  /**
+   * 启动器在日志内标记隧道名称
+   * @param name 从本机控制带入的名称
+   */
+  function handleLogs(name = "") {
+    setLogQuery(name)
+    handleNavigate("日志")
+  }
+
   return (
     <Tabs className="shell" orientation={small ? "horizontal" : "vertical"} value={page} onValueChange={value => {
       if (!value) return
       if (value === "隧道") {
         setView(state?.pid ? "local" : "account")
       }
+      setLogQuery("")
       setPage(value)
     }}>
       <aside>
@@ -127,12 +138,12 @@ export function App() {
             <EmptyState icon={Activity} title={error ? "暂时无法连接管理服务" : "正在读取启动器状态"}/>
           </> : <PreferencesContext value={preferences}>
             <TabsPanel value="概览"><Overview state={state} network={network} busy={busy} refresh={refresh} onRun={handleRun}
-              onSettings={handleSettings} onLogs={() => handleNavigate("日志")} onTunnels={target => handleNavigate("隧道", target)}/></TabsPanel>
+              onSettings={handleSettings} onLogs={() => handleLogs()} onTunnels={target => handleNavigate("隧道", target)}/></TabsPanel>
             <TabsPanel value="隧道"><Tunnels state={state} network={network} networkFailed={networkFailed} busy={busy} refresh={refresh}
-              view={view} onViewChange={setView} onRun={handleRun} onSettings={handleSettings} onOverview={() => handleNavigate("概览")}/></TabsPanel>
+              view={view} onViewChange={setView} onRun={handleRun} onLogs={handleLogs} onSettings={handleSettings} onOverview={() => handleNavigate("概览")}/></TabsPanel>
             <TabsPanel value="节点"><Nodes network={network} configured={state.configured} failed={networkFailed} refresh={refresh} onSettings={handleSettings}/></TabsPanel>
             <TabsPanel value="证书"><Certificates certificates={state.certificates} providers={state.providers} tunnels={network?.tunnels ?? []} refresh={refresh} onRun={handleRun}/></TabsPanel>
-            <TabsPanel value="日志" className="log-page"><Logs logs={state.logs} refresh={refresh}/></TabsPanel>
+            <TabsPanel value="日志" className="log-page"><Logs logs={state.logs} initialQuery={logQuery} refresh={refresh}/></TabsPanel>
             <TabsPanel value="设置"><Settings state={state} onRun={handleRun} refresh={refresh} onConnected={() => handleNavigate("隧道", "account")}/></TabsPanel>
           </PreferencesContext>}
         </ScrollRegion>

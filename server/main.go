@@ -23,6 +23,8 @@ type manager struct {
 	target  string
 	child   *launcher
 	failure string
+	orders  map[string]order
+	issuing string
 }
 
 // 仅由飞牛网关转发管理员请求
@@ -46,7 +48,11 @@ func main() {
 	if err = os.Chmod(socket, 0660); err != nil {
 		log.Fatal(err)
 	}
-	m := &manager{target: target}
+	orders, err := loadOrders()
+	if err != nil {
+		log.Fatal(err)
+	}
+	m := &manager{target: target, orders: orders}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+prefix, func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, filepath.Join(target, "www", "index.html"))
@@ -57,6 +63,10 @@ func main() {
 	mux.HandleFunc("POST "+prefix+"/api/service", m.handleService)
 	mux.HandleFunc("POST "+prefix+"/api/settings", m.handleSettings)
 	mux.HandleFunc("POST "+prefix+"/api/tunnel", m.handleTunnel)
+	mux.HandleFunc("POST "+prefix+"/api/certificate", m.handleCertificate)
+	mux.HandleFunc("POST "+prefix+"/api/acme", m.handleACME)
+	mux.HandleFunc("POST "+prefix+"/api/backup", m.handleBackup)
+	mux.HandleFunc("POST "+prefix+"/api/restore", m.handleRestore)
 	srv := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if r.Header.Get("X-Trim-Isadmin") != "true" {
@@ -72,6 +82,7 @@ func main() {
 	})}
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
+	go m.renew(ctx)
 	m.Lock()
 	if _, err := os.Stat("paused"); errors.Is(err, os.ErrNotExist) {
 		cfg, err := readSettings()

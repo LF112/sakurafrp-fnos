@@ -169,6 +169,11 @@ func (m *manager) handleState(w http.ResponseWriter, r *http.Request) {
 		respond(w, nil, err)
 		return
 	}
+	certs, err := m.certificates()
+	if err != nil {
+		respond(w, nil, err)
+		return
+	}
 	token := cfg.Token
 	cfg.Token = ""
 	var pid int
@@ -179,7 +184,7 @@ func (m *manager) handleState(w http.ResponseWriter, r *http.Request) {
 	}
 	respond(w, map[string]interface{}{
 		"pid": pid, "since": since, "failure": m.failure, "configured": token != "", "settings": cfg,
-		"logs": recentLogs(token),
+		"logs": recentLogs(token), "certificates": certs,
 	}, nil)
 }
 

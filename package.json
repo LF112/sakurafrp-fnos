@@ -1,6 +1,6 @@
 {
   "name": "sakurafrp-fnos",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,6 +10,7 @@
     "pack": "bash scripts/package.sh"
   },
   "dependencies": {
+    "@trimjs/web-app": "^0.7.0",
     "@ui-sdk/core": "^0.1.0-beta.26",
     "@ui-sdk/react": "^0.1.0-beta.26",
     "lucide-react": "^1.96.0",

@@ -1,28 +1,28 @@
 import { useState } from "react"
-import { Field, FieldLabel } from "@ui-sdk/react/field"
-import { Input } from "@ui-sdk/react/input"
-import { Textarea } from "@ui-sdk/react/textarea"
+import { Button } from "@ui-sdk/react/button"
+import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox"
+import { LockKeyhole } from "lucide-react"
 import type { Network, Run, Tunnel } from "../api"
 import { ActionDialog } from "../action-dialog"
-import { Choice } from "../choice"
 import { ask } from "../confirm-dialog"
+import { NodePicker } from "./node-picker"
+import { TunnelFields } from "./tunnel-fields"
 
 interface Props {
   tunnel: Tunnel // 当前行
   network: Network // 可迁移的节点
+  busy: boolean // 管理操作进行中
   onRun: Run // 管理操作
+  onDelete: (tunnel: Tunnel) => Promise<void> // 确认删除和自启影响
 }
 
-export function TunnelActions({ tunnel, network, onRun }: Props) {
+// 锁定项和平台字段一一对应
+const locks = [["edit", "编辑"], ["migrate", "迁移"], ["delete", "删除"]] as const
+
+export function TunnelActions({ tunnel, network, busy, onRun, onDelete }: Props) {
   // 定时刷新时仍以打开表单时的值判断哪些字段有改动
   const [initial, setInitial] = useState(tunnel)
   const node = network.nodes[tunnel.node]?.name ?? "#" + tunnel.node
-  const targets: Record<string, string> = { "": "请选择节点" }
-  // 节点标记的第 9 位表示离线，第 2 位表示允许创建隧道
-  for (const [id, target] of Object.entries(network.nodes)) {
-    if (Number(id) === tunnel.node || target.flag & 512 || !(target.flag & 4)) continue
-    targets[id] = "#" + id + "　" + target.name
-  }
 
   /**
    * 只提交修改过的字段，备注变更不影响转发
@@ -66,12 +66,13 @@ export function TunnelActions({ tunnel, network, onRun }: Props) {
    */
   async function handleMigrate(data: FormData) {
     const id = String(data.get("node") ?? "")
-    if (!id) {
+    const target = network.nodes[Number(id)]
+    if (!id || !target) {
       throw new Error("请选择目标节点")
     }
     if (!await ask({
       title: "迁移隧道 #" + tunnel.id + "？",
-      description: node + " → " + targets[id] + "，原公网入口可能失效，请确认有其他访问方式",
+      description: node + " → #" + id + "　" + target.name + "，原公网入口可能失效，请确认有其他访问方式",
       action: "确认迁移",
       danger: true,
     })) {
@@ -80,36 +81,43 @@ export function TunnelActions({ tunnel, network, onRun }: Props) {
     await onRun("tunnel/migrate", { id: tunnel.id, node: Number(id) }, "已迁移隧道，请核对公网入口")
   }
 
+  /**
+   * 取消勾选须显式提交 false，未改动的锁保留原状
+   * @param data 操作锁表单
+   */
+  async function handleLock(data: FormData) {
+    const changes: Partial<Tunnel["locks"]> = {}
+    for (const [key] of locks) {
+      if (data.has(key) !== initial.locks[key]) {
+        changes[key] = data.has(key)
+      }
+    }
+    if (!Object.keys(changes).length) {
+      throw new Error("没有需要保存的更改")
+    }
+    await onRun("tunnel/lock", { id: tunnel.id, ...changes }, "已更新隧道操作锁")
+  }
+
   return <div className="tunnel-actions">
-    {tunnel.locks.edit ? <span className="muted">编辑已锁定</span> :
+    {tunnel.locks.edit ? <span className="muted"><LockKeyhole size={12}/>编辑<span className="sr-only">已锁定</span></span> :
       <ActionDialog className="link" trigger="编辑" title={"编辑隧道 · " + tunnel.name}
         description={"#" + tunnel.id + "　" + tunnel.type.toUpperCase() + "　" + node + "　" + tunnel.remote}
         submit="保存" onOpen={() => setInitial(tunnel)} onSubmit={handleEdit}>
-        <Field name="note">
-          <FieldLabel>备注</FieldLabel>
-          <Input defaultValue={initial.note} placeholder="可选" />
-        </Field>
-        {initial.type !== "wol" && <div className="tunnel-endpoint">
-          <Field name="local_ip">
-            <FieldLabel>本地地址</FieldLabel>
-            <Input required defaultValue={initial.local_ip} placeholder="IP 或主机名" />
-          </Field>
-          <Field name="local_port">
-            <FieldLabel>本地端口</FieldLabel>
-            <Input required inputMode="numeric" pattern="[0-9]{1,5}" defaultValue={String(initial.local_port)} />
-          </Field>
-        </div>}
-        <Field name="options">
-          <FieldLabel>额外参数</FieldLabel>
-          <Textarea rows={4} spellCheck={false} defaultValue={initial.options} placeholder="bandwidth_limit = 2MB" />
-        </Field>
-        <small>每行一项，认证密码等隐藏参数将保留</small>
+        <TunnelFields protocol={initial.type} initial={initial} />
       </ActionDialog>}
-    {tunnel.locks.migrate ? <span className="muted">迁移已锁定</span> :
+    {tunnel.locks.migrate ? <span className="muted"><LockKeyhole size={12}/>迁移<span className="sr-only">已锁定</span></span> :
       <ActionDialog className="link" trigger="迁移" title={"迁移隧道 · " + tunnel.name}
         description={"当前节点　" + node + "　·　公网入口可能改变"}
         submit="迁移到此节点" onSubmit={handleMigrate}>
-        <Choice name="node" label="目标节点" initial="" items={targets} />
+        <NodePicker network={network} protocol={tunnel.type} current={tunnel.node} />
       </ActionDialog>}
+    <ActionDialog className="link" trigger="操作锁" title={"操作锁 · " + tunnel.name}
+      description="勾选要锁定的操作，取消勾选可解锁" submit="保存" onOpen={() => setInitial(tunnel)} onSubmit={handleLock}>
+      {locks.map(([key, label]) => <label key={key} className="flex items-center gap-2">
+        <Checkbox name={key} defaultChecked={initial.locks[key]}><CheckboxIndicator /></Checkbox>锁定{label}
+      </label>)}
+    </ActionDialog>
+    {tunnel.locks.delete ? <span className="muted"><LockKeyhole size={12}/>删除<span className="sr-only">已锁定</span></span> :
+      <Button className="link delete" disabled={busy} aria-label={"删除隧道 · " + tunnel.name} onClick={() => onDelete(tunnel)}>删除</Button>}
   </div>
 }

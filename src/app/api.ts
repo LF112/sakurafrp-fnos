@@ -51,6 +51,7 @@ export interface Tunnel {
   locks: {
     edit: boolean // 已锁定编辑
     migrate: boolean // 已锁定迁移
+    delete: boolean // 已锁定删除
   }
 }
 
@@ -80,11 +81,16 @@ interface Action {
   data: object // 提交内容，仅作为请求参数
 }
 
+// 创建返回公网信息，删除可能带有提醒，其他管理操作只返回成功标记
+type ActionResult = true | Pick<Tunnel, "id" | "remote"> | {
+  warning: string // 删除后仍需用户处理的问题
+}
+
 // 本地状态和账户数据独立刷新，未配置访问密钥时暂停云端请求
 export function useManager() {
   const local = useSWR<State, Error>("state", read<State>, { refreshInterval: 8000 })
   const cloud = useSWR<Network, Error>(local.data?.configured ? "network" : null, read<Network>, { refreshInterval: 60000 })
-  const action = useSWRMutation<Response, Error, string, Action>("state", (_, { arg }) => request(arg.path, arg.data))
+  const action = useSWRMutation<ActionResult, Error, string, Action>("state", (_, { arg }) => read<ActionResult>(arg.path, arg.data))
 
   // 手动刷新时同时更新两个数据源
   function handleRefresh() {
@@ -98,13 +104,13 @@ export function useManager() {
    * @param data 操作参数
    */
   async function run(path: string, data: object) {
-    const response = await action.trigger({ path, data })
+    const result = await action.trigger({ path, data })
     if (path === "settings" || path === "restore") {
       void cloud.mutate(undefined)
     } else if (path !== "dns" && path !== "acme") {
       void cloud.mutate()
     }
-    return response
+    return result
   }
 
   return {
@@ -127,11 +133,12 @@ export function usePost(path: string) {
 }
 
 /**
- * 读取管理服务数据
- * @param path 查询接口
+ * 读取管理服务的 JSON 响应
+ * @param path 接口名称
+ * @param data 写入时提交的表单
  */
-async function read<T>(path: string): Promise<T> {
-  return (await request(path)).json()
+async function read<T>(path: string, data?: object): Promise<T> {
+  return (await request(path, data)).json()
 }
 
 /**

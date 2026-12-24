@@ -25,6 +25,7 @@ export function App() {
   const { state, network, error, loading, busy, handleRefresh, run } = useManager()
   const [dismissed, setDismissed] = useState<Error>()
   const [notice, setNotice] = useState("")
+  const [warning, setWarning] = useState("")
   const problem = error !== dismissed ? error?.message : undefined
 
   useEffect(() => {
@@ -46,8 +47,15 @@ export function App() {
    * @param message 完成提示
    */
   async function handleRun(path: string, data: object, message: string) {
-    await run(path, data)
-    setNotice(message)
+    const result = await run(path, data)
+    if (result !== true && "id" in result) {
+      setNotice(message + " #" + result.id + (result.remote ? "　·　" + result.remote : ""))
+    } else if (result !== true && result.warning) {
+      setWarning(message + "，" + result.warning)
+      setNotice("")
+    } else {
+      setNotice(message)
+    }
   }
 
   return (
@@ -71,6 +79,10 @@ export function App() {
           </Button>
         </header>
         {notice && <div className="notice" role="status"><CircleCheck size={17}/>{notice}</div>}
+        {warning && <div className="alert" role="alert">
+          <CircleAlert size={17}/>{warning}
+          <Button className="icon-button" aria-label="关闭操作提醒" onClick={() => setWarning("")}><X size={15}/></Button>
+        </div>}
         {(problem || state?.failure) && <div className="alert" role="alert">
           <CircleAlert size={17}/>{problem || state?.failure}
           {problem && state && <Button className="icon-button" aria-label="关闭错误提示" onClick={() => setDismissed(error)}><X size={15}/></Button>}

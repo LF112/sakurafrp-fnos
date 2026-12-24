@@ -6,10 +6,16 @@ export interface State {
   since: number // 启动时间
   failure: string // 进程异常
   configured: boolean // 已保存访问密钥
+  remoteConfigured: boolean // 启动器已设置远程控制密钥
+  remoteSaved: boolean // 管理员允许查看本机保存的密码
+  webuiConfigured: boolean // 官方 Web UI 已设置密码
+  local: Record<number, LocalTunnel> | null // 当前启动器的隧道快照
+  traffic: Record<number, Traffic> | null // 按隧道统计的本机流量
   settings: {
     auto_start_tunnels: number[] | null // 本机自启的隧道
     frpc_log_level: string // 日志级别
     frpc_force_tls: boolean // 强制加密
+    frpc_traffic_opt: number // 连接优化策略
     remote_management: boolean // 官方远程管理
     webui_port: number // 官方 Web UI 端口
     version: string // 启动器版本
@@ -18,6 +24,17 @@ export interface State {
   providers: Provider[] // 已保存的 DNS 服务商
   certificates: Certificate[] // 工作目录中的证书
   logs: string[] // 最近的启动器日志
+}
+
+export interface LocalTunnel extends Pick<Tunnel, "id" | "name" | "type" | "note" | "remote" | "local_ip" | "local_port"> {
+  enabled: boolean // 本机是否启用
+  state: number // 启动器报告的进程状态
+}
+
+export interface Traffic {
+  connections: number // 当前连接数
+  upload: number // 已上传字节
+  download: number // 已下载字节
 }
 
 export interface Provider {
@@ -86,9 +103,14 @@ type ActionResult = true | Pick<Tunnel, "id" | "remote"> | {
   warning: string // 删除后仍需用户处理的问题
 }
 
-// 本地状态和账户数据独立刷新，未配置访问密钥时暂停云端请求
-export function useManager() {
-  const local = useSWR<State, Error>("state", read<State>, { refreshInterval: 8000 })
+/**
+ * 隧道页加快本机状态刷新，账户数据独立更新
+ * @param tunnels 是否在查看隧道
+ */
+export function useManager(tunnels: boolean) {
+  const local = useSWR<State, Error>("state", read<State>, {
+    refreshInterval: state => tunnels && state?.pid ? 3000 : 8000,
+  })
   const cloud = useSWR<Network, Error>(local.data?.configured ? "network" : null, read<Network>, { refreshInterval: 60000 })
   const action = useSWRMutation<ActionResult, Error, string, Action>("state", (_, { arg }) => read<ActionResult>(arg.path, arg.data))
 
@@ -107,7 +129,7 @@ export function useManager() {
     const result = await action.trigger({ path, data })
     if (path === "settings" || path === "restore") {
       void cloud.mutate(undefined)
-    } else if (path !== "dns" && path !== "acme") {
+    } else if (path !== "dns" && path !== "acme" && path !== "remote") {
       void cloud.mutate()
     }
     return result

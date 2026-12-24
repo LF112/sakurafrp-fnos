@@ -6,6 +6,7 @@ import { useManager } from "./api"
 import { Tunnels } from "./tunnels"
 import { Nodes } from "./nodes"
 import { Certificates } from "./certificates"
+import { Logs } from "./logs"
 import { Settings } from "./settings"
 import { ConfirmDialog } from "./confirm-dialog"
 
@@ -22,7 +23,7 @@ const pages = [
 export function App() {
   const [small, setSmall] = useState(compact.matches)
   const [page, setPage] = useState("隧道")
-  const { state, network, error, loading, busy, handleRefresh, run } = useManager()
+  const { state, network, error, loading, busy, handleRefresh, run } = useManager(page === "隧道")
   const [dismissed, setDismissed] = useState<Error>()
   const [notice, setNotice] = useState("")
   const [warning, setWarning] = useState("")
@@ -97,10 +98,7 @@ export function App() {
           </TabsPanel>
           <TabsPanel value="节点"><Nodes network={network} configured={state.configured} /></TabsPanel>
           <TabsPanel value="证书"><Certificates certificates={state.certificates} providers={state.providers} tunnels={network?.tunnels ?? []} onRun={handleRun} /></TabsPanel>
-          <TabsPanel value="日志">
-            <div className="toolbar"><h2>启动器日志</h2><span>最近 {state.logs.length} 行</span></div>
-            <pre className="logs" data-agent-hidden>{[...state.logs].reverse().join("\n") || "暂无日志"}</pre>
-          </TabsPanel>
+          <TabsPanel value="日志"><Logs logs={state.logs}/></TabsPanel>
           <TabsPanel value="设置">
             <Settings state={state} onRun={handleRun} />
           </TabsPanel>

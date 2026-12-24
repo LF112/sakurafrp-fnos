@@ -13,12 +13,17 @@ type tunnelUpdate struct {
 	Tunnel *localTunnel `protobuf:"bytes,2,opt,name=tunnel,proto3"`
 }
 
-// 仅接收运行状态和名称，忽略含有凭据的 extra 等云端字段
+// 读取本机实际转发地址和运行状态，忽略可能含有凭据的 extra
 type localTunnel struct {
 	ID      int32  `protobuf:"varint,1,opt,name=id,proto3" json:"id"`
 	Name    string `protobuf:"bytes,3,opt,name=name,proto3" json:"name"`
+	Type    string `protobuf:"bytes,4,opt,name=type,proto3" json:"type"`
+	Note    string `protobuf:"bytes,5,opt,name=note,proto3" json:"note"`
 	Enabled bool   `protobuf:"varint,8,opt,name=enabled,proto3" json:"enabled"`
 	State   int32  `protobuf:"varint,9,opt,name=state,proto3" json:"state"`
+	IP      string `protobuf:"bytes,10,opt,name=local_ip,proto3" json:"local_ip"`
+	Port    int32  `protobuf:"varint,11,opt,name=local_port,proto3" json:"local_port"`
+	Remote  string `protobuf:"bytes,12,opt,name=remote,proto3" json:"remote"`
 }
 
 type statsUpdate struct {

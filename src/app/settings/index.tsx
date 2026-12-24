@@ -2,17 +2,21 @@ import { useState, type SubmitEvent } from "react"
 import { Button } from "@ui-sdk/react/button"
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
 import { Download, UploadCloud } from "lucide-react"
-import { usePost, type Run, type State } from "./api"
-import { ActionDialog } from "./action-dialog"
-import { Choice } from "./choice"
-import { ask } from "./confirm-dialog"
-import { Secret } from "./secret"
-import { Upload } from "./upload"
+import { usePost, type Run, type State } from "../api"
+import { ActionDialog } from "../action-dialog"
+import { Choice } from "../choice"
+import { ask } from "../confirm-dialog"
+import { Secret } from "../secret"
+import { Upload } from "../upload"
+import { RemoteControl } from "./remote-control"
 
 interface Props {
   state: State // 当前配置
   onRun: Run // 管理操作
 }
+
+// 官方启动器支持自动选择和十种手动连接模式
+const strategies = Object.fromEntries(Array.from({ length: 11 }, (_, value) => [value, value ? "模式 " + value : "自动"]))
 
 export function Settings({ state, onRun }: Props) {
   const [error, setError] = useState("")
@@ -28,7 +32,8 @@ export function Settings({ state, onRun }: Props) {
     event.preventDefault()
     const form = event.currentTarget
     const data = new FormData(form)
-    if (state.pid && !await ask({
+    const token = String(data.get("token")).trim()
+    if (state.pid && token && !await ask({
       title: "保存设置并重启启动器？",
       description: "所有本机隧道会短暂断开，更换密钥后需重新选择自启隧道",
       action: "保存并重启",
@@ -36,7 +41,9 @@ export function Settings({ state, onRun }: Props) {
     setSaving(true)
     setError("")
     try {
-      await onRun("settings", { token: data.get("token"), level: data.get("level"), tls: data.has("tls") }, "设置已保存")
+      await onRun("settings", {
+        token, level: data.get("level"), tls: data.has("tls"), trafficOpt: Number(data.get("trafficOpt")),
+      }, "设置已保存")
       form.reset()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "保存失败")
@@ -74,16 +81,20 @@ export function Settings({ state, onRun }: Props) {
   return (
     <div className="settings">
       <h2>连接设置</h2>
-      <form className="fields" key={[cfg.frpc_log_level, cfg.frpc_force_tls, state.configured].join("-")} onSubmit={handleSave}>
+      <form className="fields" key={[cfg.frpc_log_level, cfg.frpc_force_tls, cfg.frpc_traffic_opt, state.configured].join("-")} onSubmit={handleSave}>
         <Secret name="token" label="SakuraFrp 访问密钥" optional={state.configured}/>
         <small>更换密钥后需重新选择本机自启隧道</small>
         <Choice label="日志级别" name="level" initial={cfg.frpc_log_level} items={{ error: "错误", warn: "警告", info: "信息", debug: "调试", trace: "跟踪" }}/>
+        <Choice label="连接优化策略" name="trafficOpt" initial={String(cfg.frpc_traffic_opt)} items={strategies}/>
+        <small>建议保持自动，手动模式仅用于排查连接问题</small>
         <label className="flex items-center justify-between">强制 TLS 加密
           <Switch name="tls" defaultChecked={cfg.frpc_force_tls}><SwitchThumb/></Switch>
         </label>
         {error && <p role="alert" className="alert">{error}</p>}
-        <Button type="submit" className="primary justify-self-start" disabled={saving} data-agent-confirm={state.pid ? undefined : "修改启动器配置"}>{saving ? "保存中…" : "保存设置"}</Button>
+        <Button type="submit" className="primary justify-self-start" disabled={saving} data-agent-confirm="修改启动器配置">{saving ? "保存中…" : "保存设置"}</Button>
       </form>
+      <hr/>
+      <RemoteControl key={state.pid} state={state} onRun={onRun}/>
       <hr/>
       <h2>备份与恢复</h2>
       <p>包含启动器设置、证书、私钥、DNS 凭据和续期任务</p>
@@ -102,8 +113,7 @@ export function Settings({ state, onRun }: Props) {
       <h2>服务信息</h2>
       <div className="details">
         <span>frpc</span><span>{cfg.last_frpc_version || "—"}</span>
-        <span>远程管理</span><span>{cfg.remote_management ? "已开启" : "未开启"}</span>
-        <span>官方 Web UI 端口</span><span>{cfg.webui_port > 0 ? cfg.webui_port : "未开启"}</span>
+        <span>启动器</span><span>{cfg.version || "3.1.9"}</span>
       </div>
     </div>
   )

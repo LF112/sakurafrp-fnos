@@ -1,10 +1,13 @@
 import { useState } from "react"
 import { Button } from "@ui-sdk/react/button"
+import { Input } from "@ui-sdk/react/input"
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs"
 import { Activity, ArrowRight, Play, RotateCw, Square } from "lucide-react"
-import { duration, type Network, type Run, type State, type Tunnel } from "../api"
+import { duration, type LocalTunnel, type Network, type Run, type State, type Tunnel } from "../api"
 import { ask } from "../confirm-dialog"
 import { CreateTunnel } from "./create-tunnel"
+import { LocalTunnels } from "./local-tunnels"
 import { TunnelActions } from "./tunnel-actions"
 
 interface Props {
@@ -17,45 +20,87 @@ interface Props {
 
 export function Tunnels({ state, network, busy, onRun, onSettings }: Props) {
   const [error, setError] = useState("")
+  const [query, setQuery] = useState("")
+  const keyword = query.trim().toLowerCase()
   const selected = state.settings.auto_start_tunnels ?? []
+  const local = Object.values(state.local ?? {})
+  const tunnels = network?.tunnels.filter(matches)
 
   /**
-   * 通过隧道远程访问时，停止或重启会断开当前连接
-   * @param action 操作名称
-   * @param id 修改自启时的隧道编号
-   * @param enabled 是否加入自启
+   * 分别搜索启动器快照和云端列表
+   * @param t 对应视图中的隧道
    */
-  async function handleChange(action: string, id?: number, enabled?: boolean) {
+  function matches(t: LocalTunnel | Tunnel) {
+    return [t.name, t.id, t.type, t.note, t.remote, t.local_ip, t.local_port].join(" ").toLowerCase().includes(keyword)
+  }
+
+  /**
+   * 启动器运行时以本机快照为准，刚启动时回退到自启清单
+   * @param id 隧道编号
+   */
+  function enabled(id: number) {
+    return state.local?.[id]?.enabled ?? selected.includes(id)
+  }
+
+  /**
+   * 停止或重启启动器会断开全部隧道
+   * @param action 启动器操作
+   */
+  async function handleService(action: "启动" | "停止" | "重启") {
     const stop = action === "停止"
     if (state.pid && !await ask({
-      title: id ? (enabled ? "开启" : "关闭") + "隧道 #" + id + " 的本机自启？" : action + "启动器？",
+      title: action + "启动器？",
       description: stop ? "所有本机隧道将停止，远程访问可能中断" : "启动器将重启，所有本机隧道会短暂断开",
-      action: id ? "更新并重启" : "确认" + action,
+      action: "确认" + action,
       danger: stop,
     })) return
     setError("")
     try {
-      if (id) {
-        await onRun("tunnel", { id, enabled }, "已更新本机自启")
-      } else {
-        await onRun("service", { action: state.pid ? stop ? "stop" : "restart" : "start" }, "已" + action + "启动器")
-      }
+      await onRun("service", { action: state.pid ? stop ? "stop" : "restart" : "start" }, "已" + action + "启动器")
     } catch (reason) {
-      setError(String(reason))
+      setError(reason instanceof Error ? reason.message : "启动器操作失败")
     }
   }
 
   /**
-   * 删除影响所有设备，仅本机自启的隧道需要更新启动器配置
+   * 启动器会同步保存启用状态，停止单条隧道前提示远程访问风险
+   * @param id 隧道编号
+   * @param checked 是否启用
+   */
+  async function handleToggle(id: number, checked: boolean) {
+    if (state.pid && !checked && !await ask({
+      title: "停止本机隧道 #" + id + "？",
+      description: "通过此隧道的连接将断开，同时关闭本机自启",
+      action: "停止隧道",
+      danger: true,
+    })) return
+    setError("")
+    try {
+      const action = state.pid ? checked ? "已请求启动" : "已请求停止" : checked ? "已开启自启" : "已关闭自启"
+      await onRun("tunnel", { id, enabled: checked }, action + " · #" + id)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "隧道操作失败")
+    }
+  }
+
+  // 让启动器重新读取账户隧道，保留当前进程
+  async function handleReload() {
+    setError("")
+    try {
+      await onRun("tunnel/reload", {}, "已同步本机隧道")
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "同步失败")
+    }
+  }
+
+  /**
+   * 删除影响所有设备，同时移除本机自启
    * @param tunnel 待删除的云端隧道
    */
   async function handleDelete(tunnel: Tunnel) {
-    const local = selected.includes(tunnel.id)
     if (!await ask({
       title: "删除隧道「" + tunnel.name + "」#" + tunnel.id + "？",
-      description: "将从账户永久删除此隧道，所有设备的公网入口将失效" +
-        (local ? "，并移出本机自启" : "") +
-        (local && state.pid ? "，启动器重启时其他本机隧道会短暂断开" : ""),
+      description: "将从账户永久删除此隧道，所有设备的公网入口将失效" + (enabled(tunnel.id) ? "，并移出本机自启" : ""),
       action: "永久删除",
       danger: true,
     })) return
@@ -79,35 +124,47 @@ export function Tunnels({ state, network, busy, onRun, onSettings }: Props) {
         </div>
         <div className="actions">
           {!state.configured ? <Button className="primary" onClick={onSettings}>前往设置<ArrowRight size={15}/></Button> : state.pid ? <>
-            <Button disabled={busy} onClick={() => handleChange("重启")}><RotateCw size={14}/>重启</Button>
-            <Button disabled={busy} onClick={() => handleChange("停止")}><Square size={13}/>停止</Button>
-          </> : <Button disabled={busy} className="primary" onClick={() => handleChange("启动")}><Play size={14}/>启动</Button>}
+            <Button disabled={busy} onClick={() => handleService("重启")}><RotateCw size={14}/>重启</Button>
+            <Button disabled={busy} onClick={() => handleService("停止")}><Square size={13}/>停止</Button>
+          </> : <Button disabled={busy} className="primary" onClick={() => handleService("启动")}><Play size={14}/>启动</Button>}
         </div>
       </section>
       {error && <p className="alert" role="alert">{error}</p>}
-      <div className="toolbar">
-        <div>
-          <h2>账户隧道</h2>
-          {network && <small>{network.tunnels.filter(t => t.online).length} / {network.tunnels.length} 在线　·　{selected.length} 条本机自启</small>}
+      {state.configured ? <Tabs className="tunnel-views" defaultValue={state.pid ? "local" : "account"}>
+        <div className="toolbar">
+          <TabsList aria-label="隧道视图">
+            <TabsTab value="local">本机控制 {local.length}</TabsTab>
+            <TabsTab value="account">账户隧道 {network?.tunnels.length}</TabsTab>
+          </TabsList>
+          {network && <div className="actions"><CreateTunnel network={network} onRun={onRun} /></div>}
         </div>
-        {network && <div className="actions"><CreateTunnel network={network} onRun={onRun} /></div>}
-      </div>
-      {network?.tunnels.length ? <div className="table-wrap"><table className="tunnels">
-        <thead><tr><th>名称</th><th>节点</th><th>公网 → 本地</th><th>状态</th><th>本机自启</th><th>操作</th></tr></thead>
-        <tbody>{network.tunnels.map(t => <tr key={t.id}>
-          <td><strong>{t.name}</strong><small>#{t.id}　{t.type.toUpperCase()}</small>
-            {t.note && <small className="tunnel-note" title={t.note}>{t.note}</small>}
-          </td>
-          <td>{network.nodes[t.node]?.name ?? "#" + t.node}</td>
-          <td>{t.remote || "—"}{t.type !== "wol" && <small>{t.local_ip}:{t.local_port}</small>}</td>
-          <td><span className={t.online ? "online" : "muted"}><i className="dot" />{t.online ? "在线" : t.status ? "受限" : "离线"}</span></td>
-          <td><Switch aria-label={t.name + " 本机自启"} disabled={busy} checked={selected.includes(t.id)}
-            onCheckedChange={checked => handleChange("自启", t.id, checked)} data-agent-confirm={state.pid ? undefined : "更改本机自启列表"}>
-            <SwitchThumb/>
-          </Switch></td>
-          <td><TunnelActions tunnel={t} network={network} busy={busy} onRun={onRun} onDelete={handleDelete} /></td>
-        </tr>)}</tbody>
-      </table></div> : <p className="empty">{!state.configured ? "配置访问密钥后即可同步隧道" : network ? "暂无隧道" : "正在同步隧道…"}</p>}
+        <div className="toolbar">
+          <Input type="search" className="search" aria-label="搜索隧道" placeholder="搜索名称、编号或地址" value={query} onValueChange={setQuery}/>
+          {state.pid > 0 && <Button className="link" onClick={handleReload} disabled={busy}><RotateCw size={14}/>同步隧道</Button>}
+        </div>
+        <TabsPanel value="local">
+          <LocalTunnels state={state} tunnels={local.filter(matches)} busy={busy} onToggle={handleToggle}/>
+        </TabsPanel>
+        <TabsPanel value="account">
+          {network && <p className="muted mb-3">{network.tunnels.filter(t => t.online).length} / {network.tunnels.length} 在线　·　{network.tunnels.filter(t => enabled(t.id)).length} 条本机自启</p>}
+          {network && tunnels?.length ? <div className="table-wrap"><table className="tunnels">
+            <thead><tr><th>名称</th><th>节点</th><th>公网 → 本地</th><th>状态</th><th>本机自启</th><th>操作</th></tr></thead>
+            <tbody>{tunnels.map(t => <tr key={t.id}>
+              <td><strong>{t.name}</strong><small>#{t.id}　{t.type.toUpperCase()}</small>
+                {t.note && <small className="tunnel-note" title={t.note}>{t.note}</small>}
+              </td>
+              <td>{network.nodes[t.node]?.name ?? "#" + t.node}</td>
+              <td>{t.remote || "—"}{t.type !== "wol" && <small>{t.local_ip}:{t.local_port}</small>}</td>
+              <td><span className={t.online ? "online" : "muted"}><i className="dot" />{t.online ? "在线" : t.status ? "受限" : "离线"}</span></td>
+              <td><Switch aria-label={t.name + " 本机自启"} disabled={busy} checked={enabled(t.id)}
+                onCheckedChange={checked => handleToggle(t.id, checked)} data-agent-confirm="更改本机自启列表">
+                <SwitchThumb/>
+              </Switch></td>
+              <td><TunnelActions tunnel={t} network={network} busy={busy} onRun={onRun} onDelete={handleDelete} /></td>
+            </tr>)}</tbody>
+          </table></div> : <p className="empty">{!network ? "正在同步隧道…" : keyword ? "没有匹配的隧道" : "暂无隧道"}</p>}
+        </TabsPanel>
+      </Tabs> : <p className="empty">配置访问密钥后即可同步隧道</p>}
     </>
   )
 }

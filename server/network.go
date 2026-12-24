@@ -15,17 +15,23 @@ import (
 )
 
 type tunnel struct {
-	ID     int    `json:"id"`
-	Name   string `json:"name"`
-	Node   int    `json:"node"`
-	Type   string `json:"type"`
-	Online bool   `json:"online"`
-	Status int    `json:"status"`
-	Remote string `json:"remote"`
-	IP     string `json:"local_ip"`
-	Port   int    `json:"local_port"`
-	Extra  string `json:"extra,omitempty"`
-	HTTPS  string `json:"https"`
+	ID      int    `json:"id"`
+	Name    string `json:"name"`
+	Note    string `json:"note"`
+	Node    int    `json:"node"`
+	Type    string `json:"type"`
+	Online  bool   `json:"online"`
+	Status  int    `json:"status"`
+	Remote  string `json:"remote"`
+	IP      string `json:"local_ip"`
+	Port    int    `json:"local_port"`
+	Extra   string `json:"extra,omitempty"`
+	Options string `json:"options"`
+	HTTPS   string `json:"https"`
+	Locks   struct {
+		Edit    bool `json:"edit"`
+		Migrate bool `json:"migrate"`
+	} `json:"locks"`
 }
 
 type node struct {
@@ -68,6 +74,9 @@ func sakura(ctx context.Context, token, path string, form url.Values, dst interf
 		return fmt.Errorf("无法连接 SakuraFrp：%w", err)
 	}
 	defer res.Body.Close()
+	if res.StatusCode == http.StatusNoContent && dst == nil {
+		return nil
+	}
 	if res.StatusCode != 200 {
 		var msg struct{ Msg string }
 		json.NewDecoder(res.Body).Decode(&msg)
@@ -104,7 +113,8 @@ func (m *manager) handleNetwork(w http.ResponseWriter, r *http.Request) {
 		if match := autoHTTPS.FindStringSubmatch(t.Extra); match != nil {
 			tunnels[i].HTTPS = strings.TrimSpace(match[1])
 		}
-		// 额外参数可能包含访问认证密码
+		// 只向前端提供可公开编辑的参数
+		tunnels[i].Options, _ = splitOptions(t.Extra)
 		tunnels[i].Extra = ""
 	}
 	respond(w, map[string]interface{}{"tunnels": tunnels, "nodes": nodes, "stats": stats, "warnings": warnings}, nil)
@@ -144,34 +154,45 @@ func (m *manager) handleTunnel(w http.ResponseWriter, r *http.Request) {
 	respond(w, true, err)
 }
 
-// 部署时只改动目标隧道的 auto_https，保留认证等其他额外参数
-func bindTunnel(ctx context.Context, token string, id int, domain string) error {
+// 每次写入前读取目标隧道的锁定状态及完整参数
+func targetTunnel(ctx context.Context, token string, id int) (tunnel, error) {
 	var tunnels []tunnel
 	if err := sakura(ctx, token, "tunnels", nil, &tunnels); err != nil {
-		return err
+		return tunnel{}, err
 	}
 	for _, t := range tunnels {
-		if t.ID != id {
-			continue
+		if t.ID == id {
+			return t, nil
 		}
-		if t.Type != "tcp" && t.Type != "https" {
-			return errors.New("请选择 TCP 或 HTTPS 隧道")
-		}
-		line := "auto_https = " + domain
-		extra := strings.TrimSpace(t.Extra + "\n" + line)
-		if autoHTTPS.MatchString(t.Extra) {
-			extra = autoHTTPS.ReplaceAllString(t.Extra, line)
-		}
-		var result struct{ Extra string }
-		err := sakura(ctx, token, "tunnel/edit", url.Values{"id": {strconv.Itoa(id)}, "extra": {extra}}, &result)
-		if err != nil {
-			return err
-		}
-		match := autoHTTPS.FindStringSubmatch(result.Extra)
-		if match == nil || strings.TrimSpace(match[1]) != domain {
-			return errors.New("平台未确认自动 HTTPS 设置，请检查隧道配置")
-		}
-		return nil
 	}
-	return errors.New("未找到目标隧道")
+	return tunnel{}, errors.New("未找到目标隧道")
+}
+
+// 部署时只改动目标隧道的 auto_https，保留认证等其他额外参数
+func bindTunnel(ctx context.Context, token string, id int, domain string) error {
+	t, err := targetTunnel(ctx, token, id)
+	if err != nil {
+		return err
+	}
+	if t.Locks.Edit {
+		return errors.New("该隧道已锁定编辑")
+	}
+	if t.Type != "tcp" && t.Type != "https" {
+		return errors.New("请选择 TCP 或 HTTPS 隧道")
+	}
+	line := "auto_https = " + domain
+	extra := strings.TrimSpace(t.Extra + "\n" + line)
+	if autoHTTPS.MatchString(t.Extra) {
+		extra = autoHTTPS.ReplaceAllString(t.Extra, line)
+	}
+	var result struct{ Extra string }
+	err = sakura(ctx, token, "tunnel/edit", url.Values{"id": {strconv.Itoa(id)}, "extra": {extra}}, &result)
+	if err != nil {
+		return err
+	}
+	match := autoHTTPS.FindStringSubmatch(result.Extra)
+	if match == nil || strings.TrimSpace(match[1]) != domain {
+		return errors.New("平台未确认自动 HTTPS 设置，请检查隧道配置")
+	}
+	return nil
 }

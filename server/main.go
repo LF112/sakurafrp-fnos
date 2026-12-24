@@ -63,6 +63,8 @@ func main() {
 	mux.HandleFunc("POST "+prefix+"/api/service", m.handleService)
 	mux.HandleFunc("POST "+prefix+"/api/settings", m.handleSettings)
 	mux.HandleFunc("POST "+prefix+"/api/tunnel", m.handleTunnel)
+	mux.HandleFunc("POST "+prefix+"/api/tunnel/edit", m.handleEditTunnel)
+	mux.HandleFunc("POST "+prefix+"/api/tunnel/migrate", m.handleMigrateTunnel)
 	mux.HandleFunc("POST "+prefix+"/api/certificate", m.handleCertificate)
 	mux.HandleFunc("POST "+prefix+"/api/dns", m.handleDNS)
 	mux.HandleFunc("POST "+prefix+"/api/acme", m.handleACME)

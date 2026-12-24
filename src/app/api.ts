@@ -63,6 +63,7 @@ export interface Tunnel {
   remote: string // 公网端口或域名
   online: boolean // 账户在线状态
   status: number // 平台限制状态
+  status_reason: string // 平台限制原因
   https: string // 自动 HTTPS 设置
   options: string // 可编辑的额外参数
   locks: {
@@ -72,14 +73,35 @@ export interface Tunnel {
   }
 }
 
+export interface Account {
+  id: number // 账户编号
+  name: string // 用户名
+  speed: string // 带宽上限
+  tunnels: number // 隧道配额
+  traffic: [number, number] // 今日已用与总剩余字节数
+  group: {
+    name: string // 用户组
+    level: number // 可用的节点等级
+    expires: number // 用户组到期时间
+  }
+  ban?: {
+    title: string // 账户限制
+    reason: string // 限制原因
+  }
+}
+
 export interface Network {
+  account: Account | null // 账户信息加载失败时不展示用量
   nodes: Record<number, {
     name: string // 节点名称
     host: string // 节点域名
     band: string // 可用带宽
+    description: string // 线路或使用说明
+    vip: number // 最低用户组等级
     flag: number // 节点能力标记
   }>
   tunnels: Tunnel[] // 账户隧道
+  tunnelsLoaded: boolean // 是否读到隧道列表
   warnings: string[] // 部分接口请求失败
   stats: {
     time: number // 统计时间
@@ -197,8 +219,8 @@ export function duration(since: number) {
 }
 
 /**
- * 按二进制单位展示本机累计流量
- * @param value 启动器统计的字节数
+ * 按二进制单位展示流量
+ * @param value 统计的字节数
  */
 export function bytes(value: number) {
   const units = ["B", "KiB", "MiB", "GiB", "TiB"]

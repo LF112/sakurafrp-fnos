@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react"
 import { Button } from "@ui-sdk/react/button"
 import { ArrowDown, ArrowRight, ArrowUp, Cable, ChevronRight, KeyRound, Link2, Play, Power, RotateCw, Route, ScrollText } from "lucide-react"
 import sakura from "../sakura.svg"
-import { bytes, duration, type Run, type State } from "./api"
+import { bytes, duration, type Network, type Run, type State } from "./api"
 import { ask } from "./confirm-dialog"
 import { EmptyState } from "./empty-state"
 import { PageHeader } from "./page-header"
@@ -11,6 +11,7 @@ import { TunnelIdentity } from "./tunnels/tunnel-identity"
 
 interface Props {
   state: State // 启动器与本机隧道快照
+  network?: Network // 账户用量和隧道配额
   busy: boolean // 正在执行管理操作
   refresh: ReactNode // 刷新入口
   onRun: Run // 管理操作
@@ -19,8 +20,9 @@ interface Props {
   onTunnels: (view: "local" | "account") => void // 打开指定的隧道视图
 }
 
-export function Overview({ state, busy, refresh, onRun, onSettings, onLogs, onTunnels }: Props) {
+export function Overview({ state, network, busy, refresh, onRun, onSettings, onLogs, onTunnels }: Props) {
   const [error, setError] = useState("")
+  const account = network?.account
   const running = state.local && state.pid ? Object.values(state.local).filter(t => t.state === 2) : undefined
   const samples = running?.map(t => state.traffic?.[t.id])
   // 快照尚未到齐时避免把局部统计显示为本机总量
@@ -81,6 +83,20 @@ export function Overview({ state, busy, refresh, onRun, onSettings, onLogs, onTu
     </section>
     {error && <p className="alert" role="alert">{error}</p>}
     {state.configured ? <>
+      {account && (account.ban ? <p className="alert" role="alert">{account.ban.title}　{account.ban.reason}</p> :
+        <section className="account-usage" aria-label="账户用量">
+          <div>
+            <strong>{account.name}</strong><small>#{account.id}　{account.group.name}
+              {account.group.expires > 0 && " · " + new Date(account.group.expires * 1000).toLocaleDateString("zh-CN") + " 到期"}
+            </small>
+          </div>
+          <dl>
+            <div><dt>隧道配额</dt><dd>{network.tunnelsLoaded ? network.tunnels.length : "—"} / {account.tunnels}</dd></div>
+            <div><dt>带宽上限</dt><dd>{account.speed}</dd></div>
+            <div><dt>今日已用</dt><dd>{bytes(account.traffic[0])}</dd></div>
+            <div><dt>剩余流量</dt><dd>{bytes(account.traffic[1])}</dd></div>
+          </dl>
+        </section>)}
       <div className="section-head"><h2>正在转发</h2>
         <Button className="link" onClick={() => onTunnels("local")}>查看本机隧道<ChevronRight size={15}/></Button>
       </div>

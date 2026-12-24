@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -25,6 +26,7 @@ type tunnel struct {
 	Type    string `json:"type"`
 	Online  bool   `json:"online"`
 	Status  int    `json:"status"`
+	Reason  string `json:"status_reason"`
 	Remote  string `json:"remote"`
 	IP      string `json:"local_ip"`
 	Port    int    `json:"local_port"`
@@ -39,10 +41,30 @@ type tunnel struct {
 }
 
 type node struct {
-	Name string `json:"name"`
-	Host string `json:"host"`
-	Band string `json:"band"`
-	Flag int    `json:"flag"`
+	Name        string `json:"name"`
+	Host        string `json:"host"`
+	Band        string `json:"band"`
+	Description string `json:"description"`
+	VIP         int    `json:"vip"`
+	Flag        int    `json:"flag"`
+}
+
+// 账户接口还返回访问密钥，只解码展示所需的字段
+type accountInfo struct {
+	ID      int      `json:"id"`
+	Name    string   `json:"name"`
+	Speed   string   `json:"speed"`
+	Tunnels int      `json:"tunnels"`
+	Traffic [2]int64 `json:"traffic"`
+	Group   struct {
+		Name    string `json:"name"`
+		Level   int    `json:"level"`
+		Expires int64  `json:"expires"`
+	} `json:"group"`
+	Ban *struct {
+		Title  string `json:"title"`
+		Reason string `json:"reason"`
+	} `json:"ban,omitempty"`
 }
 
 type metrics struct {
@@ -92,7 +114,7 @@ func sakura(ctx context.Context, token, path string, form url.Values, dst interf
 	return nil
 }
 
-// 隧道与节点状态分别读取，部分接口不可用时仍可查看其余结果
+// 并行读取独立的账户数据，单项失败时仍可查看其余结果
 func (m *manager) handleNetwork(w http.ResponseWriter, r *http.Request) {
 	cfg, err := readSettings()
 	if err != nil {
@@ -101,16 +123,33 @@ func (m *manager) handleNetwork(w http.ResponseWriter, r *http.Request) {
 	}
 	tunnels := []tunnel{}
 	nodes := map[int]node{}
+	var profile *accountInfo
 	var stats struct {
 		Time  int64     `json:"time"`
 		Nodes []metrics `json:"nodes"`
 	}
 	warnings := []string{}
+	tunnelsLoaded := false
 	if cfg.Token != "" {
-		for path, dst := range map[string]interface{}{"tunnels": &tunnels, "nodes": &nodes, "node/stats": &stats} {
-			if err := sakura(r.Context(), cfg.Token, path, nil, dst); err != nil {
-				warnings = append(warnings, err.Error())
-			}
+		var wg sync.WaitGroup
+		var user accountInfo
+		requests := map[string]interface{}{"tunnels": &tunnels, "nodes": &nodes, "node/stats": &stats, "user/info": &user}
+		failures := make(chan string, len(requests))
+		for path, dst := range requests {
+			wg.Go(func() {
+				if err := sakura(r.Context(), cfg.Token, path, nil, dst); err != nil {
+					failures <- err.Error()
+				} else if path == "user/info" {
+					profile = &user
+				} else if path == "tunnels" {
+					tunnelsLoaded = true
+				}
+			})
+		}
+		wg.Wait()
+		close(failures)
+		for message := range failures {
+			warnings = append(warnings, message)
 		}
 	}
 	for i, t := range tunnels {
@@ -121,7 +160,10 @@ func (m *manager) handleNetwork(w http.ResponseWriter, r *http.Request) {
 		tunnels[i].Options, _ = splitOptions(t.Extra)
 		tunnels[i].Extra = ""
 	}
-	respond(w, map[string]interface{}{"tunnels": tunnels, "nodes": nodes, "stats": stats, "warnings": warnings}, nil)
+	respond(w, map[string]interface{}{
+		"tunnels": tunnels, "tunnelsLoaded": tunnelsLoaded, "account": profile,
+		"nodes": nodes, "stats": stats, "warnings": warnings,
+	}, nil)
 }
 
 // 启动器运行时直接启停单条隧道，停止时编辑下次自启清单

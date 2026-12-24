@@ -136,9 +136,10 @@ export function Tunnels({ state, network, networkFailed, busy, view, onViewChang
               </div>
             </div>
             <div className="resource-body"><ForwardRoute tunnel={t}/><span className="node-ref"><Server size={14}/>{network.nodes[t.node]?.name ?? "#" + t.node}</span></div>
+            {Boolean(t.status && t.status_reason) && <p className="restriction warn">{t.status_reason}</p>}
           </li>)}</ul>
-        </> : <EmptyState icon={Cable} title={!network ? networkFailed ? "账户隧道加载失败" : "正在同步账户隧道" : network.tunnels.length ? "没有匹配的隧道" : "暂无账户隧道"}>
-          {query && Boolean(network?.tunnels.length) ? <Button className="link" onClick={() => setQuery("")}>清空搜索</Button> : network && <p>创建隧道后即可设置本机自启</p>}
+        </> : <EmptyState icon={Cable} title={!network ? networkFailed ? "账户隧道加载失败" : "正在同步账户隧道" : !network.tunnelsLoaded ? "账户隧道加载失败" : network.tunnels.length ? "没有匹配的隧道" : "暂无账户隧道"}>
+          {query && Boolean(network?.tunnels.length) ? <Button className="link" onClick={() => setQuery("")}>清空搜索</Button> : network?.tunnelsLoaded && <p>创建隧道后即可设置本机自启</p>}
         </EmptyState>}
       </TabsPanel>
     </Tabs> : <EmptyState icon={KeyRound} title="尚未连接 SakuraFrp 账户"><Button className="primary" onClick={onSettings}>配置访问密钥</Button></EmptyState>}

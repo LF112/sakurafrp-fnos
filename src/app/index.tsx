@@ -115,7 +115,7 @@ export function App() {
           {!state ? <><PageHeader title={page} refresh={refresh}/>
             <EmptyState icon={Activity} title={error ? "暂时无法连接管理服务" : "正在读取启动器状态"}/>
           </> : <>
-            <TabsPanel value="概览"><Overview state={state} busy={busy} refresh={refresh} onRun={handleRun}
+            <TabsPanel value="概览"><Overview state={state} network={network} busy={busy} refresh={refresh} onRun={handleRun}
               onSettings={handleSettings} onLogs={() => handleNavigate("日志")} onTunnels={target => handleNavigate("隧道", target)}/></TabsPanel>
             <TabsPanel value="隧道"><Tunnels state={state} network={network} networkFailed={networkFailed} busy={busy} refresh={refresh}
               view={view} onViewChange={setView} onRun={handleRun} onSettings={handleSettings} onOverview={() => handleNavigate("概览")}/></TabsPanel>

@@ -6,7 +6,7 @@ import type { Network } from "../api"
 import { PageHeader } from "../page-header"
 import { SearchBox } from "../search-box"
 import { EmptyState } from "../empty-state"
-import { allNodes, listNodes } from "./catalog"
+import { allNodes, describeFilter, listNodes } from "./catalog"
 import { NodeFilter } from "./node-filter"
 
 interface Props {
@@ -21,8 +21,9 @@ export function Nodes({ network, configured, failed, refresh, onSettings }: Prop
   const [query, setQuery] = useState("")
   const [filter, setFilter] = useState(allNodes)
   const keyword = query.trim().toLowerCase()
+  const active = describeFilter(filter)
   const nodes = network ? listNodes(network, filter).filter(node =>
-    ["#" + node.id, node.name, node.host, node.description, node.features, node.tier, node.region, node.band]
+    ["#" + node.id, node.name, node.host, node.description, node.features, node.tier, node.region, node.area, node.band]
       .join(" ").toLowerCase().includes(keyword)) : []
   const total = Object.keys(network?.nodes ?? {}).length
   const hasBandwidth = nodes.some(node => node.band)
@@ -42,7 +43,8 @@ export function Nodes({ network, configured, failed, refresh, onSettings }: Prop
       <span>{nodes.filter(node => node.status === "可用").length} 个可用</span>
       {network.stats.time > 0 && <span>更新于 {new Date(network.stats.time * 1000).toLocaleTimeString("zh-CN", { hour12: false })}</span>}
       {filter.byLoad && <span>低负载优先</span>}
-      {nodes.length !== total && <Button className="link" onClick={handleReset}>清除筛选</Button>}
+      {active.length > 0 && <span>{active.join("、")}</span>}
+      {(keyword || active.length > 0 || filter.byLoad) && <Button className="link" onClick={handleReset}>清除筛选</Button>}
     </div>}
     {nodes.length ? <div className="table-wrap"><table aria-label="节点目录">
       <thead><tr><th>节点</th><th>线路与能力</th>{hasBandwidth && <th>带宽</th>}

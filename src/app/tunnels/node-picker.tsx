@@ -4,7 +4,7 @@ import {
   ComboboxLabel, ComboboxList, ComboboxTrigger,
 } from "@ui-sdk/react/combobox"
 import type { Network } from "../api"
-import { allNodes, listNodes } from "../nodes/catalog"
+import { allNodes, describeFilter, listNodes } from "../nodes/catalog"
 import { NodeFilter } from "../nodes/node-filter"
 import { ScrollRegion } from "../scroll-region"
 
@@ -19,6 +19,7 @@ export function NodePicker({ network, protocol, current }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const nodes = listNodes(network, filter, protocol).filter(node => Number(node.id) !== current)
   const target = nodes.find(node => node.id === selected)
+  const active = describeFilter(filter)
 
   return <div className="node-picker">
     <Combobox name="node" required autoHighlight value={target?.id ?? null} onValueChange={setSelected}>
@@ -36,7 +37,7 @@ export function NodePicker({ network, protocol, current }: Props) {
           <ComboboxList>
             {nodes.map(node => {
               const label = "#" + node.id + "　" + node.name
-              return <ComboboxItem key={node.id} value={node.id} label={label} keywords={[node.host, node.description, node.tier, node.features]}>
+              return <ComboboxItem key={node.id} value={node.id} label={label} keywords={[node.host, node.description, node.tier, node.features, node.region, node.area ?? ""]}>
                 <div className="node-option">{label}<small>{node.tier}{node.features && " · " + node.features}</small></div>
                 {node.load !== undefined && <small>{node.load.toFixed(1)}%</small>}
                 <ComboboxItemIndicator/>
@@ -46,6 +47,7 @@ export function NodePicker({ network, protocol, current }: Props) {
         </ScrollRegion>
       </ComboboxContent>
     </Combobox>
+    {active.length > 0 && <small>{active.join("、")}</small>}
     {target && (target.description || target.flag & 256) ? <small>{target.flag & 256 ? "此节点要求启用访问认证　" : ""}{target.description}</small> : null}
   </div>
 }

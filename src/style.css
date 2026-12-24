@@ -199,7 +199,7 @@ button.star[aria-pressed="true"] svg { fill: currentColor; }
 .node-ref { overflow-wrap: anywhere; }
 .node-ref svg { flex: none; }
 .restriction { padding: 0 16px 12px; overflow-wrap: anywhere; }
-[data-slot="menu-content"], [data-slot="select-content"], [data-slot="combobox-content"] {
+[data-slot="menu-content"], [data-slot="menu-sub-content"], [data-slot="select-content"], [data-slot="combobox-content"] {
   --popup-height: var(--available-height);
   max-width: calc(100vw - 16px); padding: 0; overflow: clip; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--ui-shadow);
 }

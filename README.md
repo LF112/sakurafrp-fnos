@@ -101,7 +101,9 @@ appcenter-cli status sakurafrp
 appcenter-cli list
 ```
 
-`install-fpk` 可能跳过已安装的应用。升级后请通过 `appcenter-cli list` 核对安装版本。更多命令见 [appcenter-cli 文档](https://developer.fnnas.com/docs/cli/appcentercli/)。
+以上命令适用于首次安装。**升级时请保留原应用**，在飞牛「应用中心」→「手动安装」选择新版 FPK，按提示更新。若 `install-fpk` 提示 `Application [sakurafrp] is installed.`，应用可能仍是旧版。
+
+更新后用 `appcenter-cli list` 核对版本和运行状态，再到「概览」确认原有隧道已恢复转发。更多命令见 [appcenter-cli 文档](https://developer.fnnas.com/docs/cli/appcentercli/)。
 
 </details>
 

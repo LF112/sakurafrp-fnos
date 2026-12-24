@@ -4,9 +4,9 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -65,7 +65,7 @@ func (m *manager) certificates() ([]certInfo, error) {
 			domains[domain] = true
 		}
 	}
-	for name := range m.orders {
+	for name := range m.acme.Orders {
 		domains[name] = true
 	}
 	result := make([]certInfo, 0, len(domains))
@@ -83,8 +83,8 @@ func (m *manager) certificates() ([]certInfo, error) {
 		if err != nil {
 			info.Error = err.Error()
 		}
-		if order, ok := m.orders[domain]; ok {
-			info.Provider = order.Provider
+		if order, ok := m.acme.Orders[domain]; ok {
+			info.Provider = m.acme.Providers[order.Provider].Name
 			info.Task = order.Error
 		}
 		if m.issuing == domain {
@@ -158,7 +158,7 @@ func (m *manager) handleCertificate(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch body.Action {
 	case "import":
-		if _, ok := m.orders[domain]; ok {
+		if _, ok := m.acme.Orders[domain]; ok {
 			http.Error(w, "请先关闭该域名的自动续期", 400)
 			return
 		}
@@ -168,8 +168,14 @@ func (m *manager) handleCertificate(w http.ResponseWriter, r *http.Request) {
 			err = m.applyCert(r.Context(), domain, body.Tunnel)
 		}
 	case "delete", "disable":
-		delete(m.orders, domain)
-		if err = m.saveOrders(); err == nil && body.Action == "delete" {
+		next := m.acme
+		next.Orders = maps.Clone(m.acme.Orders)
+		delete(next.Orders, domain)
+		if err = next.save(); err != nil {
+			break
+		}
+		m.acme = next
+		if body.Action == "delete" {
 			for _, ext := range []string{".crt", ".key"} {
 				if e := os.Remove(filepath.Join(certDir, domain+ext)); e != nil && !errors.Is(e, os.ErrNotExist) {
 					err = e
@@ -180,13 +186,4 @@ func (m *manager) handleCertificate(w http.ResponseWriter, r *http.Request) {
 		err = errors.New("未知证书操作")
 	}
 	respond(w, true, err)
-}
-
-// 持久化自动续期设置
-func (m *manager) saveOrders() error {
-	data, err := json.Marshal(m.orders)
-	if err != nil {
-		return err
-	}
-	return writeFile("acme.json", data)
 }

@@ -184,7 +184,7 @@ func (m *manager) handleState(w http.ResponseWriter, r *http.Request) {
 	}
 	respond(w, map[string]interface{}{
 		"pid": pid, "since": since, "failure": m.failure, "configured": token != "", "settings": cfg,
-		"logs": recentLogs(token), "certificates": certs,
+		"logs": recentLogs(token), "certificates": certs, "providers": m.providerList(),
 	}, nil)
 }
 

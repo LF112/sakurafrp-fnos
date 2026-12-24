@@ -110,7 +110,7 @@ func (m *manager) handleRestore(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	files, orders, err := unpack(body.Password, body.Content)
+	files, acme, err := unpack(body.Password, body.Content)
 	if err != nil {
 		respond(w, nil, err)
 		return
@@ -125,51 +125,51 @@ func (m *manager) handleRestore(w http.ResponseWriter, r *http.Request) {
 		if err := replaceFiles(files); err != nil {
 			return err
 		}
-		m.orders = orders
+		m.acme = acme
 		return nil
 	})
 	respond(w, true, err)
 }
 
 // 备份路径按白名单恢复，不能由归档指定任意目标
-func unpack(password, content string) (map[string][]byte, map[string]order, error) {
+func unpack(password, content string) (map[string][]byte, acmeConfig, error) {
 	invalid := errors.New("备份密码错误或文件损坏")
 	id, err := age.NewScryptIdentity(password)
 	if err != nil {
-		return nil, nil, invalid
+		return nil, acmeConfig{}, invalid
 	}
 	id.SetMaxWorkFactor(18)
 	reader, err := age.Decrypt(armor.NewReader(strings.NewReader(content)), id)
 	if err != nil {
-		return nil, nil, invalid
+		return nil, acmeConfig{}, invalid
 	}
 	data, err := io.ReadAll(reader)
 	if err != nil {
-		return nil, nil, invalid
+		return nil, acmeConfig{}, invalid
 	}
 	var a archive
 	var cfg settings
 	if json.Unmarshal(data, &a) != nil || a.Version != 1 || json.Unmarshal(a.Files["config.json"], &cfg) != nil || cfg.Token == "" {
-		return nil, nil, invalid
+		return nil, acmeConfig{}, invalid
 	}
 	for name, b := range a.Files {
 		if !allowed(name) {
-			return nil, nil, invalid
+			return nil, acmeConfig{}, invalid
 		}
 		if name == "account.der" {
 			if _, err := x509.ParseECPrivateKey(b); err != nil {
-				return nil, nil, invalid
+				return nil, acmeConfig{}, invalid
 			}
 		}
 		if strings.HasSuffix(name, ".crt") || strings.HasSuffix(name, ".key") {
 			base := strings.TrimSuffix(name, filepath.Ext(name))
 			if _, err := tls.X509KeyPair(a.Files[base+".crt"], a.Files[base+".key"]); err != nil {
-				return nil, nil, errors.New("备份中的证书与私钥不匹配：" + base)
+				return nil, acmeConfig{}, errors.New("备份中的证书与私钥不匹配：" + base)
 			}
 		}
 	}
-	orders, err := parseOrders(a.Files["acme.json"])
-	return a.Files, orders, err
+	acme, err := parseACME(a.Files["acme.json"])
+	return a.Files, acme, err
 }
 
 // 文件写入失败时恢复已覆盖的配置和证书

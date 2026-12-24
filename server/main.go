@@ -23,7 +23,7 @@ type manager struct {
 	target  string
 	child   *launcher
 	failure string
-	orders  map[string]order
+	acme    acmeConfig
 	issuing string
 }
 
@@ -48,11 +48,11 @@ func main() {
 	if err = os.Chmod(socket, 0660); err != nil {
 		log.Fatal(err)
 	}
-	orders, err := loadOrders()
+	cfg, err := loadACME()
 	if err != nil {
 		log.Fatal(err)
 	}
-	m := &manager{target: target, orders: orders}
+	m := &manager{target: target, acme: cfg}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+prefix, func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, filepath.Join(target, "www", "index.html"))
@@ -64,6 +64,7 @@ func main() {
 	mux.HandleFunc("POST "+prefix+"/api/settings", m.handleSettings)
 	mux.HandleFunc("POST "+prefix+"/api/tunnel", m.handleTunnel)
 	mux.HandleFunc("POST "+prefix+"/api/certificate", m.handleCertificate)
+	mux.HandleFunc("POST "+prefix+"/api/dns", m.handleDNS)
 	mux.HandleFunc("POST "+prefix+"/api/acme", m.handleACME)
 	mux.HandleFunc("POST "+prefix+"/api/backup", m.handleBackup)
 	mux.HandleFunc("POST "+prefix+"/api/restore", m.handleRestore)

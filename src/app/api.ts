@@ -121,8 +121,11 @@ interface Action {
   data: object // 提交内容，仅作为请求参数
 }
 
-// 创建返回公网信息，删除可能带有提醒，其他管理操作只返回成功标记
+// 批量创建部分成功时同时返回已创建的隧道和未完成项
 type ActionResult = true | Pick<Tunnel, "id" | "remote"> | {
+  created: Pick<Tunnel, "id" | "name" | "remote">[] // 批量创建结果
+  warning?: string // 未完成项及错误原因
+} | {
   warning: string // 删除后仍需用户处理的问题
 }
 

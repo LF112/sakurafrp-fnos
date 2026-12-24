@@ -58,7 +58,16 @@ export function App() {
    */
   async function handleRun(path: string, data: object, message: string) {
     const result = await run(path, data)
-    if (result !== true && "id" in result) {
+    if (result !== true && "created" in result) {
+      const summary = "已创建 " + result.created.length + " 条隧道　" +
+        result.created.map(t => t.name + " #" + t.id + " · " + t.remote).join("，")
+      if (result.warning) {
+        setWarning(summary + "　" + result.warning)
+        setNotice("")
+      } else {
+        setNotice(summary)
+      }
+    } else if (result !== true && "id" in result) {
       setNotice(message + " #" + result.id + (result.remote ? "　·　" + result.remote : ""))
     } else if (result !== true && result.warning) {
       setWarning(message + "，" + result.warning)

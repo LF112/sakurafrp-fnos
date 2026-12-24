@@ -280,6 +280,9 @@ button.sort-load[aria-pressed="true"] { color: var(--link); }
 .node-option { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .tunnel-details [data-slot="collapsible-trigger"] { width: 100%; color: var(--link); }
 .tunnel-details [data-slot="collapsible-panel"] { padding-top: 8px; }
+.batch-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; min-height: 38px; }
+.batch-row input { width: 116px; }
+.modal [data-slot="alert-dialog-description"] { white-space: pre-line; font-variant-numeric: tabular-nums; }
 .modal { --modal-padding: 20px; width: min(460px, calc(100vw - 28px)); max-height: 92dvh; gap: 0; overflow: clip; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--ui-shadow); }
 .modal-form { display: flex; flex-direction: column; min-height: 0; }
 .dialog-scroll { --content-padding: var(--modal-padding); }

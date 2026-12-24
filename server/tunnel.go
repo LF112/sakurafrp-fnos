@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -23,11 +25,26 @@ type tunnelFields struct {
 var tunnelName = regexp.MustCompile(`^[A-Za-z0-9_]{3,20}$`)
 
 type tunnelCreate struct {
+	Name   string      `json:"name"`
+	Type   string      `json:"type"`
+	Node   *int        `json:"node"`
+	Remote string      `json:"remote"`
+	Batch  []companion `json:"batch"`
+	tunnelFields
+}
+
+// 附加隧道共用主隧道的节点、地址和备注，公网端口由首条结果确定
+type companion struct {
 	Name   string `json:"name"`
 	Type   string `json:"type"`
-	Node   *int   `json:"node"`
+	Offset int    `json:"offset"`
+	Port   int    `json:"local_port"`
+}
+
+type createdTunnel struct {
+	ID     int    `json:"id"`
+	Name   string `json:"name"`
 	Remote string `json:"remote"`
-	tunnelFields
 }
 
 // 创建只写入云端，由用户在列表中选择是否在本机运行
@@ -36,7 +53,7 @@ func (m *manager) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	form, err := body.form()
+	forms, err := body.forms()
 	if err != nil {
 		respond(w, nil, err)
 		return
@@ -46,13 +63,91 @@ func (m *manager) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		respond(w, nil, err)
 		return
 	}
-	var result struct {
-		ID     int    `json:"id"`
-		Name   string `json:"name"`
-		Remote string `json:"remote"`
-	}
-	err = sakura(r.Context(), cfg.Token, "tunnels", form, &result)
+	result, err := body.create(r.Context(), cfg.Token, forms)
 	respond(w, result, err)
+}
+
+// 平台逐条分配端口，首条失败时允许修正表单，部分成功时返回已创建记录
+func (body tunnelCreate) create(ctx context.Context, token string, forms []url.Values) (interface{}, error) {
+	var created []createdTunnel
+	var base int
+	for i, form := range forms {
+		var result createdTunnel
+		var err error
+		if i > 0 {
+			port := base + body.Batch[i-1].Offset
+			if base == 0 || port > 65535 {
+				err = errors.New("主隧道未返回可用的连续公网端口")
+			} else {
+				form.Set("remote", strconv.Itoa(port))
+			}
+		}
+		if err == nil {
+			err = sakura(ctx, token, "tunnels", form, &result)
+		}
+		if err != nil {
+			if i == 0 {
+				return nil, err
+			}
+			var remaining []string
+			for _, pending := range forms[i:] {
+				remaining = append(remaining, pending.Get("name"))
+			}
+			return map[string]interface{}{
+				"created": created,
+				"warning": fmt.Sprintf("未完成 %s，请核对列表后再补建：%s", strings.Join(remaining, "、"), err),
+			}, nil
+		}
+		if len(forms) == 1 {
+			return result, nil
+		}
+		if result.Remote == "" {
+			result.Remote = form.Get("remote")
+		}
+		if i == 0 {
+			base, _ = strconv.Atoi(result.Remote)
+		}
+		created = append(created, result)
+	}
+	return map[string]interface{}{"created": created}, nil
+}
+
+// 写入前校验整批端口和协议，避免因表单错误留下半批隧道
+func (body tunnelCreate) forms() ([]url.Values, error) {
+	main, err := body.form()
+	if err != nil {
+		return nil, err
+	}
+	forms := []url.Values{main}
+	used := map[string]bool{}
+	for _, item := range body.Batch {
+		key := item.Type + strconv.Itoa(item.Offset)
+		if body.Type != "tcp" || used[key] || !slices.Contains([]string{"udp0", "tcp1", "tcp2", "udp2"}, key) {
+			return nil, errors.New("请选择有效的附加隧道组合")
+		}
+		used[key] = true
+		next := body
+		next.Name, next.Type, next.Port = item.Name, item.Type, &item.Port
+		if item.Type == "udp" {
+			// UDP 仅沿用双方均支持的参数，不能静默丢弃访问认证
+			for _, line := range normalizedOptions(main.Get("extra")) {
+				option, _, _ := strings.Cut(line, "=")
+				if !slices.Contains([]string{"bandwidth_limit", "blacklist_ip", "whitelist_ip"}, option) {
+					return nil, errors.New("附加 UDP 仅支持带宽限制和 IP 访问控制，其他配置请分开创建")
+				}
+			}
+		}
+		if port := main.Get("remote"); port != "" {
+			base, _ := strconv.Atoi(port)
+			next.Remote = strconv.Itoa(base + item.Offset)
+		}
+		form, err := next.form()
+		if err != nil {
+			return nil, fmt.Errorf("%s：%w", item.Name, err)
+		}
+		forms = append(forms, form)
+	}
+	return forms, nil
 }
 
 // HTTP(S) 使用绑定域名，端口留空时由平台分配

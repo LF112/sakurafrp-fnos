@@ -1,6 +1,6 @@
 import { Button } from "@ui-sdk/react/button"
 import { ArrowDown, Route, ArrowUp, Play, Power } from "lucide-react"
-import { bytes, type LocalTunnel, type State } from "../api"
+import { bytes, type LocalTunnel, type Network, type State } from "../api"
 import { EmptyState } from "../empty-state"
 import { ForwardRoute } from "./forward-route"
 import { TunnelIdentity } from "./tunnel-identity"
@@ -8,6 +8,7 @@ import { TunnelIdentity } from "./tunnel-identity"
 interface Props {
   state: State // 本机启动器快照
   tunnels: LocalTunnel[] // 搜索后的本机隧道
+  nodes: Map<number, Network["nodes"][number]> // 按隧道编号查找节点
   busy: boolean // 正在提交操作
   onOverview: () => void // 前往概览启动服务
   onToggle: (id: number, enabled: boolean) => Promise<void> // 仅操作选中的隧道
@@ -16,7 +17,7 @@ interface Props {
 // 顺序对应启动器 Tunnel.State
 const states = ["已停止", "启动中", "运行中", "停止中", "启动失败"]
 
-export function LocalTunnels({ state, tunnels, busy, onToggle, onOverview }: Props) {
+export function LocalTunnels({ state, tunnels, nodes, busy, onToggle, onOverview }: Props) {
   if (!state.pid) {
     return <EmptyState icon={Route} title="启动器已停止"><Button className="link" onClick={onOverview}>前往概览启动</Button></EmptyState>
   }
@@ -31,7 +32,7 @@ export function LocalTunnels({ state, tunnels, busy, onToggle, onOverview }: Pro
         const action = t.enabled ? "停止" : "启动"
         return <li className="resource" key={t.id}>
           <div className="resource-head">
-            <TunnelIdentity tunnel={t}/>
+            <TunnelIdentity tunnel={t} canStar/>
             <span className={t.state === 2 ? "online" : t.state === 4 ? "failed" : "muted"}><i className="dot"/>{states[t.state] ?? "未知"}</span>
             <div className="actions"><Button className={t.enabled ? "stop" : "run"} aria-label={action + "本机隧道 " + t.name + " #" + t.id}
               disabled={busy || t.state === 3} onClick={() => onToggle(t.id, !t.enabled)} data-agent-confirm={t.enabled ? undefined : "启动本机隧道并开启自启"}>
@@ -39,7 +40,7 @@ export function LocalTunnels({ state, tunnels, busy, onToggle, onOverview }: Pro
             </Button></div>
           </div>
           <div className="resource-body">
-            <ForwardRoute tunnel={t}/>
+            <ForwardRoute tunnel={t} host={nodes.get(t.id)?.host}/>
             {stats ? <div className="traffic">
               <span>{stats.connections} 连接</span>
               <span><ArrowUp size={14}/><span className="sr-only">累计上传</span>{bytes(stats.upload)}</span>

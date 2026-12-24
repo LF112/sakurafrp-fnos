@@ -5,6 +5,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs"
 import { Cable, CloudDownload, KeyRound, Play, Server } from "lucide-react"
 import { type LocalTunnel, type Network, type Run, type State, type Tunnel } from "../api"
 import { PageHeader } from "../page-header"
+import { usePreferences } from "../preferences"
 import { SearchBox } from "../search-box"
 import { EmptyState } from "../empty-state"
 import { ForwardRoute } from "./forward-route"
@@ -13,6 +14,8 @@ import { ask } from "../confirm-dialog"
 import { CreateTunnel } from "./create-tunnel"
 import { LocalTunnels } from "./local-tunnels"
 import { TunnelActions } from "./tunnel-actions"
+import { ListControls } from "./list-controls"
+import { connection } from "./connection"
 
 interface Props {
   state: State // 本地启动器状态
@@ -27,21 +30,74 @@ interface Props {
   onSettings: () => void // 打开设置
 }
 
+// 同名隧道按编号稳定排序，含数字的名称按自然顺序比较
+const names = new Intl.Collator("zh-CN", { numeric: true })
+
 export function Tunnels({ state, network, networkFailed, busy, view, onViewChange, refresh, onRun, onSettings, onOverview }: Props) {
   const [error, setError] = useState("")
   const [query, setQuery] = useState("")
+  const [protocol, setProtocol] = useState("全部协议")
+  const [onlyStars, setOnlyStars] = useState(false)
+  const [onlyActive, setOnlyActive] = useState(false)
+  const { stars, pin, sort, descending, noteFirst, change } = usePreferences()
   const keyword = query.trim().toLowerCase()
+  const filtered = onlyStars || onlyActive || protocol !== "全部协议"
   const selected = state.settings.auto_start_tunnels ?? []
   const local = Object.values(state.local ?? {})
-  const tunnels = network?.tunnels.filter(matches) ?? []
+  const nodes = new Map(network?.tunnels.map(t => [t.id, network.nodes[t.node]]))
+  const tunnels = network?.tunnels.filter(matches).sort(compare) ?? []
+
+  // 新建或清除筛选后恢复完整列表，保留排序偏好
+  function handleReset() {
+    setQuery("")
+    setProtocol("全部协议")
+    setOnlyStars(false)
+    setOnlyActive(false)
+  }
+
+  /**
+   * 本机只统计正在转发的隧道，账户视图包含其他设备的连接
+   * @param t 当前视图的隧道
+   */
+  function active(t: LocalTunnel | Tunnel) {
+    return "state" in t ? t.state === 2 : t.online
+  }
 
   /**
    * 分别搜索启动器快照和云端列表
    * @param t 对应视图中的隧道
    */
   function matches(t: LocalTunnel | Tunnel) {
+    const group = ["http", "https"].includes(t.type) ? "HTTP / HTTPS" : ["tcp", "udp"].includes(t.type) ? "TCP / UDP" : "其他"
+    if (protocol !== "全部协议" && protocol !== group || onlyStars && !stars.includes(t.id) || onlyActive && !active(t)) {
+      return false
+    }
     const address = t.type === "wol" ? "" : t.local_ip + ":" + t.local_port
-    return [t.name, "#" + t.id, t.type, t.note, t.remote, address].join(" ").toLowerCase().includes(keyword)
+    const node = nodes.get(t.id)
+    return [t.name, "#" + t.id, t.type, t.note, t.remote, address, node?.name, node?.host, connection(t, node?.host)]
+      .join(" ").toLowerCase().includes(keyword)
+  }
+
+  /**
+   * 星标置顶独立于正序和倒序
+   * @param a 第一条隧道
+   * @param b 第二条隧道
+   */
+  function compare(a: LocalTunnel | Tunnel, b: LocalTunnel | Tunnel) {
+    if (pin && stars.includes(a.id) !== stars.includes(b.id)) {
+      return stars.includes(a.id) ? -1 : 1
+    }
+    let order = 0
+    if (sort === "运行状态") {
+      order = Number(active(b)) - Number(active(a))
+    } else if (sort === "名称") {
+      order = names.compare(noteFirst && a.note || a.name, noteFirst && b.note || b.name)
+    } else if (sort === "类型") {
+      order = names.compare(a.type, b.type)
+    } else if (sort === "节点") {
+      order = names.compare(nodes.get(a.id)?.name ?? "", nodes.get(b.id)?.name ?? "")
+    }
+    return (order || a.id - b.id) * (descending ? -1 : 1)
   }
 
   /**
@@ -97,15 +153,18 @@ export function Tunnels({ state, network, networkFailed, busy, view, onViewChang
     setError("")
     try {
       await onRun("tunnel/delete", { id: tunnel.id }, "已删除隧道 #" + tunnel.id)
+      if (stars.includes(tunnel.id)) {
+        change({ stars: stars.filter(id => id !== tunnel.id) })
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "删除失败")
     }
   }
 
   return <>
-    <PageHeader title="隧道" refresh={refresh} search={state.configured && <SearchBox label="搜索隧道" placeholder="搜索名称、编号或地址" value={query} onChange={setQuery}/>}>
+    <PageHeader title="隧道" refresh={refresh} search={state.configured && <SearchBox label="搜索隧道" placeholder="搜索名称、编号、节点或地址" value={query} onChange={setQuery}/>}>
       {network && <CreateTunnel network={network} onRun={onRun} onCreated={() => {
-        setQuery("")
+        handleReset()
         onViewChange("account")
       }}/>}
     </PageHeader>
@@ -116,18 +175,28 @@ export function Tunnels({ state, network, networkFailed, busy, view, onViewChang
           <TabsTab value="local">本机控制{state.local && <span>{local.length}</span>}</TabsTab>
           <TabsTab value="account">账户隧道{network && <span>{network.tunnels.length}</span>}</TabsTab>
         </TabsList>
-        {view === "local" && state.pid > 0 && <Button onClick={handleReload} disabled={busy} pendingAnnouncement="正在同步隧道"><CloudDownload size={15}/>同步隧道</Button>}
-        {view === "account" && !state.pid && selected.length > 0 && <Button className="link" onClick={onOverview}><Play size={14}/>前往概览启动</Button>}
+        <div className="actions">
+          <ListControls protocol={protocol} onlyStars={onlyStars} onlyActive={onlyActive} local={view === "local"}
+            onProtocol={setProtocol} onStars={setOnlyStars} onActive={setOnlyActive} onReset={handleReset}/>
+          {view === "local" && state.pid > 0 && <Button onClick={handleReload} disabled={busy} pendingAnnouncement="正在同步隧道"><CloudDownload size={15}/>同步隧道</Button>}
+          {view === "account" && !state.pid && selected.length > 0 && <Button className="link" onClick={onOverview}><Play size={14}/>前往概览启动</Button>}
+        </div>
       </div>
+      {filtered && <div className="active-filter">
+        {protocol !== "全部协议" && <span>{protocol}</span>}
+        {onlyStars && <span>仅看星标</span>}
+        {onlyActive && <span>{view === "local" ? "仅看运行中" : "仅看在线"}</span>}
+        <Button className="link" onClick={handleReset}>清除筛选</Button>
+      </div>}
       <TabsPanel value="local">
-        <LocalTunnels state={state} tunnels={local.filter(matches)} busy={busy} onToggle={handleToggle} onOverview={onOverview}/>
+        <LocalTunnels state={state} tunnels={local.filter(matches).sort(compare)} nodes={nodes} busy={busy} onToggle={handleToggle} onOverview={onOverview}/>
       </TabsPanel>
       <TabsPanel value="account">
         {network && tunnels.length ? <>
           <p className="summary">{tunnels.length} 条隧道<span>{tunnels.filter(t => t.online).length} 条在线</span><span>{tunnels.filter(t => enabled(t.id)).length} 条本机自启</span></p>
           <ul className="resources" aria-label="账户隧道">{tunnels.map(t => <li key={t.id} className="resource">
             <div className="resource-head">
-              <TunnelIdentity tunnel={t}/>
+              <TunnelIdentity tunnel={t} canStar/>
               <span className={t.online ? "online" : t.status ? "warn" : "muted"}><i className="dot"/>{t.online ? "在线" : t.status ? "受限" : "离线"}</span>
               <div className="actions">
                 <label className="switch-label compact-switch">本机自启<Switch aria-label={t.name + " 本机自启"} disabled={busy} checked={enabled(t.id)}
@@ -135,11 +204,11 @@ export function Tunnels({ state, network, networkFailed, busy, view, onViewChang
                 <TunnelActions tunnel={t} network={network} busy={busy} onRun={onRun} onDelete={handleDelete}/>
               </div>
             </div>
-            <div className="resource-body"><ForwardRoute tunnel={t}/><span className="node-ref"><Server size={14}/>{network.nodes[t.node]?.name ?? "#" + t.node}</span></div>
+            <div className="resource-body"><ForwardRoute tunnel={t} host={network.nodes[t.node]?.host}/><span className="node-ref"><Server size={14}/>{network.nodes[t.node]?.name ?? "#" + t.node}</span></div>
             {Boolean(t.status && t.status_reason) && <p className="restriction warn">{t.status_reason}</p>}
           </li>)}</ul>
         </> : <EmptyState icon={Cable} title={!network ? networkFailed ? "账户隧道加载失败" : "正在同步账户隧道" : !network.tunnelsLoaded ? "账户隧道加载失败" : network.tunnels.length ? "没有匹配的隧道" : "暂无账户隧道"}>
-          {query && Boolean(network?.tunnels.length) ? <Button className="link" onClick={() => setQuery("")}>清空搜索</Button> : network?.tunnelsLoaded && <p>创建隧道后即可设置本机自启</p>}
+          {network?.tunnelsLoaded && !network.tunnels.length && <p>创建隧道后即可设置本机自启</p>}
         </EmptyState>}
       </TabsPanel>
     </Tabs> : <EmptyState icon={KeyRound} title="尚未连接 SakuraFrp 账户"><Button className="primary" onClick={onSettings}>配置访问密钥</Button></EmptyState>}

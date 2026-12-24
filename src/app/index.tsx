@@ -13,6 +13,7 @@ import { Logs } from "./logs"
 import { Settings } from "./settings"
 import { ConfirmDialog } from "./confirm-dialog"
 import { ScrollRegion } from "./scroll-region"
+import { PreferencesContext, useBrowserPreferences } from "./preferences"
 
 // 飞牛窗口缩小时切换为顶部标签
 const compact = window.matchMedia("(max-width: 720px)")
@@ -27,6 +28,7 @@ const pages = [
 ] as const
 
 export function App() {
+  const preferences = useBrowserPreferences()
   const [small, setSmall] = useState(compact.matches)
   const [page, setPage] = useState("概览")
   const [view, setView] = useState("local")
@@ -114,7 +116,7 @@ export function App() {
           {["隧道","节点"].includes(page) && network?.warnings.map((message, i) => <p key={message + i} className="alert">{message}</p>)}
           {!state ? <><PageHeader title={page} refresh={refresh}/>
             <EmptyState icon={Activity} title={error ? "暂时无法连接管理服务" : "正在读取启动器状态"}/>
-          </> : <>
+          </> : <PreferencesContext value={preferences}>
             <TabsPanel value="概览"><Overview state={state} network={network} busy={busy} refresh={refresh} onRun={handleRun}
               onSettings={handleSettings} onLogs={() => handleNavigate("日志")} onTunnels={target => handleNavigate("隧道", target)}/></TabsPanel>
             <TabsPanel value="隧道"><Tunnels state={state} network={network} networkFailed={networkFailed} busy={busy} refresh={refresh}
@@ -123,7 +125,7 @@ export function App() {
             <TabsPanel value="证书"><Certificates certificates={state.certificates} providers={state.providers} tunnels={network?.tunnels ?? []} refresh={refresh} onRun={handleRun}/></TabsPanel>
             <TabsPanel value="日志" className="log-page"><Logs logs={state.logs} refresh={refresh}/></TabsPanel>
             <TabsPanel value="设置"><Settings state={state} onRun={handleRun} refresh={refresh} onConnected={() => handleNavigate("隧道", "account")}/></TabsPanel>
-          </>}
+          </PreferencesContext>}
         </ScrollRegion>
       </main>
       <ConfirmDialog/>

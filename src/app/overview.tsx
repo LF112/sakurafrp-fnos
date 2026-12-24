@@ -101,7 +101,10 @@ export function Overview({ state, network, busy, refresh, onRun, onSettings, onL
         <Button className="link" onClick={() => onTunnels("local")}>查看本机隧道<ChevronRight size={15}/></Button>
       </div>
       {running?.length ? <ul className="route-list" aria-label="正在转发的隧道">
-        {running.slice(0, 4).map(t => <li key={t.id}><TunnelIdentity tunnel={t}/><ForwardRoute tunnel={t}/></li>)}
+        {running.slice(0, 4).map(t => {
+          const cloud = network?.tunnels.find(item => item.id === t.id)
+          return <li key={t.id}><TunnelIdentity tunnel={t}/><ForwardRoute tunnel={t} host={cloud && network?.nodes[cloud.node]?.host}/></li>
+        })}
       </ul> : <EmptyState icon={Route} title={!state.pid ? "启动器已停止" : !running ? "正在读取本机隧道" : "暂无运行中的隧道"}>
         {!state.pid ? <p>启动后会自动连接已开启本机自启的隧道</p> : running && <Button className="link" onClick={() => onTunnels("local")}>管理本机隧道<ArrowRight size={14}/></Button>}
       </EmptyState>}

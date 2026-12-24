@@ -3,7 +3,7 @@ import { Button } from "@ui-sdk/react/button"
 import { Input, InputClear, InputGroup } from "@ui-sdk/react/input"
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs"
-import { Activity, ArrowRight, CloudDownload, Play, RotateCw, Search, Square, X } from "lucide-react"
+import { Activity, ArrowRight, CloudDownload, Play, Power, RotateCw, Search, X } from "lucide-react"
 import { duration, type LocalTunnel, type Network, type Run, type State, type Tunnel } from "../api"
 import { ask } from "../confirm-dialog"
 import { CreateTunnel } from "./create-tunnel"
@@ -72,7 +72,7 @@ export function Tunnels({ state, network, networkFailed, busy, onRun, onSettings
   async function handleToggle(id: number, checked: boolean) {
     if (state.pid && !checked && !await ask({
       title: "停止本机隧道 #" + id + "？",
-      description: "通过此隧道的连接将断开，同时关闭本机自启",
+      description: "此隧道将断开连接并关闭本机自启",
       action: "停止隧道",
       danger: true,
     })) return
@@ -126,9 +126,9 @@ export function Tunnels({ state, network, networkFailed, busy, onRun, onSettings
         </div>
         <div className="actions">
           {!state.configured ? <Button className="primary" onClick={onSettings}>前往设置<ArrowRight size={15}/></Button> : state.pid ? <>
-            <Button disabled={busy} onClick={() => handleService("重启")}><RotateCw size={14}/>重启<span className="sr-only">启动器</span></Button>
-            <Button disabled={busy} onClick={() => handleService("停止")}><Square size={13}/>停止<span className="sr-only">启动器</span></Button>
-          </> : <Button disabled={busy} className="primary" onClick={() => handleService("启动")}><Play size={14}/>启动<span className="sr-only">启动器</span></Button>}
+            <Button className="run" disabled={busy} onClick={() => handleService("重启")}><RotateCw size={16}/>重启<span className="sr-only">启动器</span></Button>
+            <Button className="stop" disabled={busy} onClick={() => handleService("停止")}><Power size={16}/>停止<span className="sr-only">启动器</span></Button>
+          </> : <Button disabled={busy} className="primary" onClick={() => handleService("启动")}><Play size={16} fill="currentColor"/>启动<span className="sr-only">启动器</span></Button>}
         </div>
       </section>
       {error && <p className="alert" role="alert">{error}</p>}

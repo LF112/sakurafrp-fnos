@@ -1,5 +1,5 @@
 import { Button } from "@ui-sdk/react/button"
-import { ArrowDown, ArrowRight, ArrowUp, Play, Square } from "lucide-react"
+import { ArrowDown, ArrowRight, ArrowUp, Play, Power } from "lucide-react"
 import type { LocalTunnel, State } from "../api"
 
 interface Props {
@@ -55,9 +55,9 @@ export function LocalTunnels({ state, tunnels, busy, onToggle }: Props) {
               <span><ArrowDown size={14}/><span className="sr-only">下载</span>{bytes(stats.download)}</span>
             </> : t.enabled && <span>暂无统计</span>}
           </div>
-          <Button aria-label={action + "本机隧道 " + t.name + " #" + t.id} disabled={busy || t.state === 3}
+          <Button className={t.enabled ? "stop" : "run"} aria-label={action + "本机隧道 " + t.name + " #" + t.id} disabled={busy || t.state === 3}
             onClick={() => onToggle(t.id, !t.enabled)} data-agent-confirm={t.enabled ? undefined : "启动本机隧道并开启自启"}>
-            {t.enabled ? <Square size={13}/> : <Play size={14}/>}{action}
+            {t.enabled ? <Power size={16}/> : <Play size={16} fill="currentColor"/>}{action}
           </Button>
         </li>
       })}

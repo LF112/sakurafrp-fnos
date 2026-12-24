@@ -69,6 +69,13 @@ header { height: 76px; }
 .service .actions { flex: none; }
 .service p { display: flex; flex-wrap: wrap; column-gap: 14px; margin-top: 3px; font-variant-numeric: tabular-nums; }
 .service p span { white-space: nowrap; }
+button.run, button.stop { border: none; gap: 6px; font-weight: 600; }
+.service button svg, .local-row button svg { width: 16px; height: 16px; stroke-width: 2.25; }
+button.run { color: light-dark(#1359c4, #a2c7ff); background: var(--tint); }
+button.stop { color: light-dark(#b52b30, #ffabae); background: light-dark(#ffebec, #4b292f); }
+button.run:hover:not(:disabled) { background: light-dark(#d7e6ff, #304c77); }
+button.stop:hover:not(:disabled) { background: light-dark(#ffdbdd, #60333a); }
+button:is(.run, .stop):active:not(:disabled) { transform: translateY(1px); }
 .activity { width: 42px; height: 42px; border-radius: 12px; background: var(--tint); display: grid; place-items: center; color: var(--ui-primary); }
 .actions { gap: 8px; flex-wrap: wrap; }
 .toolbar { margin-bottom: 15px; min-height: 40px; gap: 12px; flex-wrap: wrap; }
@@ -222,7 +229,7 @@ tr:hover td { background: var(--canvas); }
   .toolbar { gap: 8px; }
 }
 @media (max-width: 400px) {
-  .service button svg { display: none; }
+  .service button { gap: 4px; padding-inline: 8px; }
 }
 
 .actions [data-slot="dialog-trigger"]:not(.icon-button) { width: auto; }

@@ -140,12 +140,20 @@ func (m *manager) stop() {
 		return
 	}
 	m.child = nil
+	// 3.1.9 断网退出时可能丢失或写空配置，保留停止前的内容直到写回完成
+	before, _ := os.ReadFile("config.json")
 	child.cmd.Process.Signal(syscall.SIGTERM)
 	select {
 	case <-child.done:
 	case <-time.After(10 * time.Second):
 		syscall.Kill(-child.cmd.Process.Pid, syscall.SIGKILL)
 		<-child.done
+	}
+	after, err := os.ReadFile("config.json")
+	if (errors.Is(err, os.ErrNotExist) || err == nil && !json.Valid(after)) && json.Valid(before) {
+		if err := writeFile("config.json", before); err != nil {
+			m.failure = "恢复启动器配置失败：" + err.Error()
+		}
 	}
 }
 

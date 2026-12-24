@@ -1,0 +1,92 @@
+export interface State {
+  pid: number // 启动器进程，停止时为 0
+  since: number // 启动时间
+  failure: string // 进程异常
+  configured: boolean // 已保存访问密钥
+  settings: {
+    auto_start_tunnels: number[] | null // 本机自启的隧道
+    frpc_log_level: string // 日志级别
+    frpc_force_tls: boolean // 强制加密
+    remote_management: boolean // 官方远程管理
+    webui_port: number // 官方 Web UI 端口
+    version: string // 启动器版本
+    last_frpc_version: string // 本地客户端版本
+  }
+  certificates: Certificate[] // 工作目录中的证书
+  logs: string[] // 最近的启动器日志
+}
+
+export interface Certificate {
+  domain: string // frpc 使用的域名
+  issuer: string // 颁发机构
+  expires: number // 到期时间
+  error: string // 证书检查结果
+  provider: string // DNS 提供商
+  task: string // 签发进度或错误
+}
+
+export interface Tunnel {
+  id: number // 隧道编号
+  name: string // 隧道名称
+  type: string // 隧道协议
+  node: number // 节点编号
+  local_ip: string // 目标地址
+  local_port: number // 目标端口
+  remote: string // 公网端口或域名
+  online: boolean // 账户在线状态
+  status: number // 平台限制状态
+  https: string // 自动 HTTPS 设置
+}
+
+export interface Network {
+  nodes: Record<number, {
+    name: string // 节点名称
+    host: string // 节点域名
+    band: string // 可用带宽
+    flag: number // 节点能力标记
+  }>
+  tunnels: Tunnel[] // 账户隧道
+  warnings: string[] // 部分接口请求失败
+  stats: {
+    time: number // 统计时间
+    nodes: {
+      id: number // 节点编号
+      load: number // 负载百分比
+      online: number // 负值表示离线
+    }[] | null
+  }
+}
+
+export type Run = (path: string, data: object, message: string) => Promise<void>
+
+/**
+ * 通过飞牛统一网关请求管理服务
+ * @param path 接口名称
+ * @param body 管理操作的表单数据
+ */
+export async function request(path: string, body?: object) {
+  const response = await fetch("/app/sakurafrp/api/" + path, body && {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) {
+    throw new Error((await response.text()).trim() || "管理服务不可用")
+  }
+  return response
+}
+
+/**
+ * 显示运行时长
+ * @param since 启动时间，单位为秒
+ */
+export function duration(since: number) {
+  const minutes = Math.max(0, Math.floor((Date.now() / 1000 - since) / 60))
+  if (minutes < 1) {
+    return "刚刚启动"
+  }
+  if (minutes < 60) {
+    return minutes + " 分钟"
+  }
+  return Math.floor(minutes / 60) + " 小时 " + minutes % 60 + " 分钟"
+}

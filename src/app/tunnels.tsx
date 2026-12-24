@@ -1,0 +1,76 @@
+import { useState } from "react"
+import { Button } from "@ui-sdk/react/button"
+import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
+import { Activity, ArrowRight, Play, RotateCw, Square } from "lucide-react"
+import { duration, type Network, type Run, type State } from "./api"
+
+interface Props {
+  state: State // 本地启动器状态
+  network?: Network // 账户隧道和节点
+  busy: boolean // 是否正在处理操作
+  onRun: Run // 管理操作
+  onSettings: () => void // 打开设置
+}
+
+export function Tunnels({ state, network, busy, onRun, onSettings }: Props) {
+  const [error, setError] = useState("")
+  const selected = state.settings.auto_start_tunnels ?? []
+
+  /**
+   * 通过隧道远程访问时，停止或重启会断开当前连接
+   * @param action 操作名称
+   * @param id 修改自启时的隧道编号
+   * @param enabled 是否加入自启
+   */
+  async function handleChange(action: string, id?: number, enabled?: boolean) {
+    if (state.pid && !window.confirm(action === "停止" ? "停止所有本机隧道？远程访问可能中断" : "将重启启动器，所有本机隧道会短暂断开，继续吗？")) return
+    setError("")
+    try {
+      if (id) {
+        await onRun("tunnel", { id, enabled }, "已更新本机自启")
+      } else {
+        await onRun("service", { action: state.pid ? action === "停止" ? "stop" : "restart" : "start" }, "已" + action + "启动器")
+      }
+    } catch (reason) {
+      setError(String(reason))
+    }
+  }
+
+  return (
+    <>
+      <section className="service">
+        <div className="flex items-center gap-3">
+          <div className="activity"><Activity size={23} /></div>
+          <div>
+            <div className="flex items-center gap-3"><h2>启动器</h2><span className={state.pid ? "online" : "muted"}><i className="dot"/>{state.pid ? "运行中" : "已停止"}</span></div>
+            <p>{state.pid ? "PID " + state.pid + "　·　" + duration(state.since) : state.configured ? "已保存配置" : "尚未配置访问密钥"}</p>
+          </div>
+        </div>
+        <div className="actions">
+          {!state.configured ? <Button className="primary" onClick={onSettings}>前往设置<ArrowRight size={15}/></Button> : state.pid ? <>
+            <Button disabled={busy} onClick={() => handleChange("重启")} data-agent-confirm="重启全部本机隧道"><RotateCw size={14}/>重启</Button>
+            <Button disabled={busy} onClick={() => handleChange("停止")} data-agent-confirm="停止全部本机隧道"><Square size={13}/>停止</Button>
+          </> : <Button disabled={busy} className="primary" onClick={() => handleChange("启动")}><Play size={14}/>启动</Button>}
+        </div>
+      </section>
+      {error && <p className="alert" role="alert">{error}</p>}
+      <div className="toolbar">
+        <h2>账户隧道</h2>
+        {network && <span>{network.tunnels.filter(t => t.online).length} / {network.tunnels.length} 在线　·　{selected.length} 条本机自启</span>}
+      </div>
+      {network?.tunnels.length ? <div className="table-wrap"><table>
+        <thead><tr><th>名称</th><th>节点</th><th>公网 → 本地</th><th>状态</th><th>本机自启</th></tr></thead>
+        <tbody>{network.tunnels.map(t => <tr key={t.id}>
+          <td><strong>{t.name}</strong><small>#{t.id}　{t.type.toUpperCase()}</small></td>
+          <td>{network.nodes[t.node]?.name ?? "#" + t.node}</td>
+          <td>{t.remote}<small>{t.local_ip}:{t.local_port}</small></td>
+          <td><span className={t.online ? "online" : "muted"}><i className="dot" />{t.online ? "在线" : t.status ? "受限" : "离线"}</span></td>
+          <td><Switch aria-label={t.name + " 本机自启"} disabled={busy} checked={selected.includes(t.id)}
+            onCheckedChange={checked => handleChange("自启", t.id, checked)} data-agent-confirm="更改本机自启列表">
+            <SwitchThumb/>
+          </Switch></td>
+        </tr>)}</tbody>
+      </table></div> : <p className="empty">{!state.configured ? "配置访问密钥后即可同步隧道" : network ? "暂无隧道" : "正在同步隧道…"}</p>}
+    </>
+  )
+}

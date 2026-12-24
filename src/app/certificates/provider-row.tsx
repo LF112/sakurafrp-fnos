@@ -1,7 +1,6 @@
-import { useState } from "react"
 import { Button } from "@ui-sdk/react/button"
 import { Globe, Trash2 } from "lucide-react"
-import { request, type Provider, type Run } from "../api"
+import { usePost, type Provider, type Run } from "../api"
 import { ActionDialog } from "../action-dialog"
 import { ProviderDialog } from "./provider-dialog"
 import { providerKinds } from "./provider-kinds"
@@ -13,23 +12,11 @@ interface Props {
 }
 
 export function ProviderRow({ provider, count, onRun }: Props) {
-  const [testing, setTesting] = useState(false)
-  const [result, setResult] = useState("")
-  const [error, setError] = useState("")
+  const test = usePost("dns")
 
   // 通过标识测试已保存的凭据
   async function handleTest() {
-    setTesting(true)
-    setError("")
-    setResult("")
-    try {
-      await request("dns", { action: "test", id: provider.id })
-      setResult("测试通过，可读取域名")
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "测试失败")
-    } finally {
-      setTesting(false)
-    }
+    await test.trigger({ action: "test", id: provider.id }, { throwOnError: false })
   }
 
   /**
@@ -40,8 +27,7 @@ export function ProviderRow({ provider, count, onRun }: Props) {
    */
   async function handleSave(path: string, data: object, message: string) {
     await onRun(path, data, message)
-    setResult("")
-    setError("")
+    test.reset()
   }
 
   return (
@@ -50,11 +36,11 @@ export function ProviderRow({ provider, count, onRun }: Props) {
       <div className="grow min-w-0">
         <strong>{provider.name}</strong>
         <small>{providerKinds[provider.kind]}　·　{count} 个续期任务</small>
-        {result && <small role="status" className="online">{result}</small>}
-        {error && <small role="alert" className="warn">{error}</small>}
+        {!test.isMutating && test.data && !test.error && <small role="status" className="online">测试通过，可读取域名</small>}
+        {!test.isMutating && test.error && <small role="alert" className="warn">{test.error.message}</small>}
       </div>
       <div className="actions">
-        <Button className="link" disabled={testing} onClick={handleTest}>{testing ? "测试中…" : "测试"}</Button>
+        <Button className="link" disabled={test.isMutating} onClick={handleTest}>{test.isMutating ? "测试中…" : "测试"}</Button>
         <ProviderDialog provider={provider} onRun={handleSave}/>
         <ActionDialog title={"删除服务商 · " + provider.name} className="icon-button" trigger={<Trash2 size={16}/>}
           description="将移除此服务商及其凭据，已签发的证书会保留" submit="删除"

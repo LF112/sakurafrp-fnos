@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { Button } from "@ui-sdk/react/button"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs"
 import { Cable, CircleAlert, CircleCheck, RefreshCw, ScrollText, Server, Settings2, ShieldCheck, X } from "lucide-react"
-import { request, type Network, type State } from "./api"
+import { useManager } from "./api"
 import { Tunnels } from "./tunnels"
 import { Nodes } from "./nodes"
 import { Certificates } from "./certificates"
@@ -22,54 +22,15 @@ const pages = [
 export function App() {
   const [small, setSmall] = useState(compact.matches)
   const [page, setPage] = useState("隧道")
-  const [state, setState] = useState<State>()
-  const [network, setNetwork] = useState<Network>()
-  const [error, setError] = useState("")
+  const { state, network, error, loading, busy, handleRefresh, run } = useManager()
+  const [dismissed, setDismissed] = useState<Error>()
   const [notice, setNotice] = useState("")
-  const [loading, setLoading] = useState(false)
-  const [busy, setBusy] = useState(false)
-
-  /**
-   * 本地状态刷新频率高于云端数据
-   * @param remote 是否同步隧道和节点
-   */
-  async function refresh(remote = false) {
-    if (remote) {
-      setLoading(true)
-    }
-    try {
-      const snapshot: State = await (await request("state")).json()
-      setState(snapshot)
-      if (remote && snapshot.configured) {
-        setNetwork(await (await request("network")).json())
-      }
-      setError("")
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "刷新失败")
-    } finally {
-      if (remote) {
-        setLoading(false)
-      }
-    }
-  }
+  const problem = error !== dismissed ? error?.message : undefined
 
   useEffect(() => {
     const handleSize = () => setSmall(compact.matches)
     compact.addEventListener("change", handleSize)
-    void refresh(true)
-    const timer = window.setInterval(() => {
-      if (document.hidden) return
-      void refresh()
-    }, 8000)
-    const remoteTimer = window.setInterval(() => {
-      if (document.hidden) return
-      void refresh(true)
-    }, 60000)
-    return () => {
-      compact.removeEventListener("change", handleSize)
-      window.clearInterval(timer)
-      window.clearInterval(remoteTimer)
-    }
+    return () => compact.removeEventListener("change", handleSize)
   }, [])
 
   useEffect(() => {
@@ -85,14 +46,8 @@ export function App() {
    * @param message 完成提示
    */
   async function handleRun(path: string, data: object, message: string) {
-    setBusy(true)
-    try {
-      await request(path, data)
-      setNotice(message)
-      void refresh(true)
-    } finally {
-      setBusy(false)
-    }
+    await run(path, data)
+    setNotice(message)
   }
 
   return (
@@ -111,14 +66,14 @@ export function App() {
       <main>
         <header>
           <h1>{page}</h1>
-          <Button aria-label="刷新数据" title="刷新" className="icon-button" disabled={loading || busy} onClick={() => refresh(true)}>
+          <Button aria-label="刷新数据" title="刷新" className="icon-button" disabled={loading || busy} onClick={handleRefresh}>
             <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
           </Button>
         </header>
         {notice && <div className="notice" role="status"><CircleCheck size={17}/>{notice}</div>}
-        {(error || state?.failure) && <div className="alert" role="alert">
-          <CircleAlert size={17}/>{error || state?.failure}
-          {error && <Button className="icon-button" aria-label="关闭错误提示" onClick={() => setError("")}><X size={15}/></Button>}
+        {(problem || state?.failure) && <div className="alert" role="alert">
+          <CircleAlert size={17}/>{problem || state?.failure}
+          {problem && state && <Button className="icon-button" aria-label="关闭错误提示" onClick={() => setDismissed(error)}><X size={15}/></Button>}
         </div>}
         {!state && !error && <p className="empty">正在读取配置…</p>}
         {state && <>

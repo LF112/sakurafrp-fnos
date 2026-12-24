@@ -1,3 +1,6 @@
+import useSWR from "swr"
+import useSWRMutation from "swr/mutation"
+
 export interface State {
   pid: number // 启动器进程，停止时为 0
   since: number // 启动时间
@@ -72,12 +75,71 @@ export interface Network {
 
 export type Run = (path: string, data: object, message: string) => Promise<void>
 
+interface Action {
+  path: string // 管理操作的接口
+  data: object // 提交内容，仅作为请求参数
+}
+
+// 本地状态和账户数据独立刷新，未配置访问密钥时暂停云端请求
+export function useManager() {
+  const local = useSWR<State, Error>("state", read<State>, { refreshInterval: 8000 })
+  const cloud = useSWR<Network, Error>(local.data?.configured ? "network" : null, read<Network>, { refreshInterval: 60000 })
+  const action = useSWRMutation<Response, Error, string, Action>("state", (_, { arg }) => request(arg.path, arg.data))
+
+  // 手动刷新时同时更新两个数据源
+  function handleRefresh() {
+    void local.mutate()
+    void cloud.mutate()
+  }
+
+  /**
+   * SWR 在写入后自动刷新本地状态，切换账户时先清空旧隧道
+   * @param path 管理接口
+   * @param data 操作参数
+   */
+  async function run(path: string, data: object) {
+    const response = await action.trigger({ path, data })
+    if (path === "settings" || path === "restore") {
+      void cloud.mutate(undefined)
+    } else if (path !== "dns" && path !== "acme") {
+      void cloud.mutate()
+    }
+    return response
+  }
+
+  return {
+    state: local.data,
+    network: cloud.data,
+    error: local.error ?? cloud.error,
+    loading: local.isValidating || cloud.isValidating,
+    busy: action.isMutating,
+    handleRefresh,
+    run,
+  }
+}
+
+/**
+ * 按需下载备份或测试凭据，不改动管理数据缓存
+ * @param path 独立操作接口
+ */
+export function usePost(path: string) {
+  return useSWRMutation<Response, Error, string, object>(path, (key, { arg }) => request(key, arg))
+}
+
+/**
+ * 读取管理服务数据
+ * @param path 查询接口
+ */
+async function read<T>(path: string): Promise<T> {
+  return (await request(path)).json()
+}
+
 /**
  * 通过飞牛统一网关请求管理服务
  * @param path 接口名称
  * @param body 管理操作的表单数据
  */
-export async function request(path: string, body?: object) {
+async function request(path: string, body?: object) {
   const response = await fetch("/app/sakurafrp/api/" + path, body && {
     method: "POST",
     headers: { "Content-Type": "application/json" },

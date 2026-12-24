@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Field, FieldLabel } from "@ui-sdk/react/field"
 import { Input } from "@ui-sdk/react/input"
 import { Plus } from "lucide-react"
-import { request, type Provider, type Run } from "../api"
+import { usePost, type Provider, type Run } from "../api"
 import { ActionDialog } from "../action-dialog"
 import { Choice } from "../choice"
 import { Secret } from "../secret"
@@ -23,6 +23,7 @@ const fields: Record<string, [string, string]> = {
 
 export function ProviderDialog({ provider, onRun }: Props) {
   const [kind, setKind] = useState(provider?.kind ?? "Cloudflare")
+  const test = usePost("dns")
   const [access, secret] = fields[kind]
   const keep = provider?.kind === kind
 
@@ -39,7 +40,7 @@ export function ProviderDialog({ provider, onRun }: Props) {
    * @param data 待测试的凭据
    */
   async function handleTest(data: FormData) {
-    await request("dns", { action: "test", ...credentials(data) })
+    await test.trigger({ action: "test", ...credentials(data) })
     return "测试通过，可读取域名"
   }
 

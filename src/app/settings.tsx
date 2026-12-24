@@ -2,7 +2,7 @@ import { useState, type SubmitEvent } from "react"
 import { Button } from "@ui-sdk/react/button"
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
 import { Download, UploadCloud } from "lucide-react"
-import { request, type Run, type State } from "./api"
+import { usePost, type Run, type State } from "./api"
 import { ActionDialog } from "./action-dialog"
 import { Choice } from "./choice"
 import { ask } from "./confirm-dialog"
@@ -17,6 +17,7 @@ interface Props {
 export function Settings({ state, onRun }: Props) {
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false)
+  const backup = usePost("backup")
   const cfg = state.settings
 
   /**
@@ -49,7 +50,7 @@ export function Settings({ state, onRun }: Props) {
    * @param data 备份密码
    */
   async function handleBackup(data: FormData) {
-    const response = await request("backup", { password: data.get("password") })
+    const response = await backup.trigger({ password: data.get("password") })
     const url = URL.createObjectURL(await response.blob())
     const link = document.createElement("a")
     link.href = url

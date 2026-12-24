@@ -62,7 +62,7 @@ export function CreateTunnel({ network, onRun, onCreated }: Props) {
         if (type === "udp" && !(network.nodes[Number(node)].flag & 32)) {
           throw new Error("当前节点不支持 UDP，请重新选择节点或取消附加 UDP")
         }
-        const local = Number(data.get(key)) || port + offset
+        const local = data.get(key) ? Number(data.get(key)) : port + offset
         const child = name + "_" + key
         const external = remote ? remote + offset : offset ? "主端口+" + offset : "同端口"
         batch.push({ name: child, type, offset, local_port: local })

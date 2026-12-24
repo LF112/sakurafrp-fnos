@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log"
 	"maps"
+	"net"
 	"net/http"
 	"os"
 	"slices"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/go-acme/lego/v4/certificate"
 	"github.com/go-acme/lego/v4/challenge"
+	"github.com/go-acme/lego/v4/challenge/dns01"
 	"github.com/go-acme/lego/v4/lego"
 	"github.com/go-acme/lego/v4/providers/dns/alidns"
 	"github.com/go-acme/lego/v4/providers/dns/cloudflare"
@@ -99,7 +101,7 @@ func (o order) obtain(domain string, dns dnsProvider) (pair, error) {
 	if err != nil {
 		return pair{}, err
 	}
-	if err = acme.Challenge.SetDNS01Provider(provider); err != nil {
+	if err = acme.Challenge.SetDNS01Provider(provider, dns01.WrapPreCheck(checkDNSPropagation)); err != nil {
 		return pair{}, err
 	}
 	a.registration, err = acme.Registration.Register(registration.RegisterOptions{TermsOfServiceAgreed: true})
@@ -111,6 +113,36 @@ func (o order) obtain(domain string, dns dnsProvider) (pair, error) {
 		return pair{}, err
 	}
 	return pair{string(resource.Certificate), string(resource.PrivateKey)}, nil
+}
+
+// 根域名的 NS 查询可能只返回 CNAME，此时向 SOA 指定的主服务器核对验证记录
+func checkDNSPropagation(_ string, fqdn, value string, check dns01.PreCheckFunc) (bool, error) {
+	ready, err := check(fqdn, value)
+	// lego 未为缺少 NS 记录定义独立错误类型，其他错误仍按原流程重试
+	if err == nil || !strings.HasSuffix(err.Error(), "] could not determine authoritative nameservers") {
+		return ready, err
+	}
+	primary, err := dns01.FindPrimaryNsByFqdn(fqdn)
+	if err != nil {
+		return false, err
+	}
+	resolver := net.Resolver{
+		PreferGo: true,
+		Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			var dialer net.Dialer
+			return dialer.DialContext(ctx, network, net.JoinHostPort(primary, "53"))
+		},
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	records, err := resolver.LookupTXT(ctx, fqdn)
+	if err != nil {
+		return false, fmt.Errorf("向 %s 查询 TXT 记录失败：%w", primary, err)
+	}
+	if !slices.Contains(records, value) {
+		return false, fmt.Errorf("%s 尚未返回 %s 的预期 TXT 记录", primary, fqdn)
+	}
+	return true, nil
 }
 
 // 申请在后台运行，避免 DNS 传播期间阻塞管理页面

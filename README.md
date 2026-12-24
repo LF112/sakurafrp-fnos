@@ -1,108 +1,200 @@
-# SakuraFrp for fnOS
+<h1 align="center">
+  <img src="./src/sakura.svg" width="112" alt="SakuraFrp">
+  <br>
+  SakuraFrp for fnOS
+</h1>
 
-用于 x86_64 飞牛 NAS 的原生 FPK，最低系统版本为 fnOS 1.2.0401。管理器随应用启动，使用独立的应用用户运行官方 Linux 启动器及 frpc，无需 Docker。
+<p align="center">
+  适用于飞牛 fnOS 的第三方 <a href="https://www.natfrp.com/">SakuraFrp</a> 内网穿透客户端
+</p>
 
-## 安装与首次使用
+<p align="center">
+  <a href="https://github.com/LF112/sakurafrp-fnos/releases"><img src="https://img.shields.io/badge/GitHub-Releases-e94279?logo=github" alt="GitHub Releases"></a>
+  <a href="./fpk/manifest"><img src="https://img.shields.io/badge/fnOS-1.2.0401%2B-1677ff" alt="fnOS 1.2.0401 及以上"></a>
+  <img src="https://img.shields.io/badge/FPK-x86__64-0d9488" alt="x86_64 架构的 FPK 安装包">
+</p>
 
-从 [GitHub Releases](https://github.com/LF112/sakurafrp-fnos/releases) 下载同一版本的 `sakurafrp.fpk` 和 `sakurafrp.fpk.sha256`，放到 NAS 上。使用管理员权限在安装包所在目录执行以下命令。本地构建时可跳过第一行。
+<p align="center">
+  <a href="#install">下载与安装</a> ·
+  <a href="#quick-start">快速上手</a> ·
+  <a href="#guide">使用指南</a> ·
+  <a href="#build">从源码构建</a>
+</p>
+
+## 特性
+
+- 📦 原生 FPK，内置 SakuraFrp 官方 Linux 启动器和 frpc，无需 Docker
+- 🚇 选择本机自启的隧道，编辑转发配置或迁移节点
+- 📊 按名称、编号或域名搜索节点，查看带宽、负载和在线状态
+- 🔐 导入 HTTPS 证书，或通过 DNS 验证申请 Let's Encrypt 证书并自动续期
+- 🗄️ 使用 age 加密备份启动器配置、证书、DNS 凭据和续期任务
+- 🌓 适配桌面和移动端，提供浅色与深色主题
+
+## 预览
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./snapshots/tunnels-dark.png">
+  <img src="./snapshots/tunnels-light.png" width="100%" alt="隧道管理界面，显示启动器状态、转发地址和本机自启开关">
+</picture>
+
+示例账户有 3 条隧道在线，其中 `fnos` 和 `photos` 已开启本机自启。
+
+<details>
+<summary>查看移动端的节点和证书管理界面</summary>
+
+<p align="center">
+  <img src="./snapshots/nodes-light.png" width="48%" alt="移动端节点搜索、带宽和负载">
+  <img src="./snapshots/certificates-dark.png" width="48%" alt="移动端证书到期时间、隧道绑定和自动续期">
+</p>
+
+</details>
+
+<a name="install"></a>
+
+## 下载与安装
+
+适用于运行 **fnOS 1.2.0401 及以上版本** 的 **x86_64** 设备。请使用飞牛管理员账号安装和打开应用。
+
+1. 从 [GitHub Releases](https://github.com/LF112/sakurafrp-fnos/releases) 下载同一版本的 `sakurafrp.fpk` 和 `sakurafrp.fpk.sha256`。若暂无发布包，可[从源码构建](#build)后跳到第 3 步。
+2. 将两个文件放在同一目录，运行 `sha256sum -c sakurafrp.fpk.sha256`，确认校验通过。
+3. 打开飞牛「应用中心」→「手动安装」，选择 `sakurafrp.fpk`，安装完成后启动应用。
+
+> [!NOTE]
+> 未签名的预发布包和本地构建包仅供调试。升级前，请在「设置」→「备份」下载加密备份，并准备备用连接。
+
+<details>
+<summary>使用 appcenter-cli 安装和检查版本</summary>
+
+将安装包放到 NAS 上，使用管理员权限在安装包所在目录运行以下命令。
 
 ```sh
-sha256sum -c sakurafrp.fpk.sha256
 appcenter-cli install-fpk ./sakurafrp.fpk
 appcenter-cli start sakurafrp
 appcenter-cli status sakurafrp
 appcenter-cli list
 ```
 
-未签名的预发布包仅供调试。已安装的应用可能被 `install-fpk` 跳过，升级前先下载加密备份，升级后通过 `appcenter-cli list` 核对版本。
+`install-fpk` 可能跳过已安装的应用。升级后请通过 `appcenter-cli list` 核对安装版本。更多命令见 [appcenter-cli 文档](https://developer.fnnas.com/docs/cli/appcentercli/)。
 
-1. 使用飞牛管理员账号从桌面打开应用，在「设置」保存 SakuraFrp 访问密钥。
-2. 在「隧道」选择需要本机自启的隧道并启动服务。账户在线状态包含其他设备运行的隧道，关闭本机自启会保留云端隧道。
-3. 在「节点」查看节点状态和负载，在「日志」查看最近的启动器日志。
+</details>
 
-修改启动器配置、自启列表、应用证书和恢复备份会重启运行中的启动器。通过同一隧道远程管理 NAS 时，连接会中断，部分访问规则还需要重新授权 IP。升级前请准备可用的备用连接。
+<a name="quick-start"></a>
 
-## 隧道
+## 快速上手
 
-「编辑」可修改云端备注、本地地址、端口和额外参数。WOL 隧道没有本地转发地址。名称、协议和公网端口或域名由平台管理。保存只提交改动的字段，不会重启整个启动器。在线隧道的转发配置如未生效，请重连该隧道。
+1. 登录 [SakuraFrp 管理面板](https://www.natfrp.com/user/)，复制访问密钥。如果还没有隧道，请先在[隧道列表](https://www.natfrp.com/tunnel/)创建一条。远程访问飞牛桌面时，可参考[官方指南中的端口设置](https://doc.natfrp.com/app/fnos.html#create-tunnel)。
+2. 从飞牛桌面打开 **SakuraFrp**，点击「前往设置」，填入访问密钥并点击「保存设置」。
+3. 回到「隧道」，为需要在这台 NAS 上运行的隧道打开「本机自启」，然后点击「启动」。
+4. 等待启动器显示「运行中」，通过隧道的公网地址访问本地服务。连接失败时，在「日志」查看启动器输出，在「节点」检查节点状态。
 
-额外参数按每行一项填写，例如 `bandwidth_limit = 2MB`。可编辑项包括自动 HTTPS、带宽限制、IP 黑白名单、认证模式和有效期等，具体取值见 [frpc 参数手册](https://doc.natfrp.com/frpc/manual.html)。删除一行会移除对应参数。密码、TOTP 种子、自定义请求头等隐藏参数会保留在服务端。
+「在线」包含其他设备运行的隧道。「本机自启」只影响这台 NAS，关闭后仍会保留云端隧道。更换访问密钥后，需要重新选择自启隧道。
 
-「迁移」可将隧道移至其他节点。确认前请核对目标节点并准备备用连接，迁移可能改变公网入口。节点资格和协议支持由 SakuraFrp 校验。已锁定的操作需先在平台解除锁定。
+> [!WARNING]
+> 如果你正通过隧道远程管理 NAS，请先准备备用连接。修改启动器设置或自启列表、应用证书、恢复备份都会重启运行中的启动器，导致本机隧道短暂断开。部分访问规则还需重新授权 IP。
 
-## 证书
+<a name="guide"></a>
 
-「本地证书」总数包含 SakuraFrp 自带的 `dx.frp-leg.com`、`dx.frp-pen.com` 和 `dx.frp-ski.com`。这些证书默认收起，点击列表末尾的「内置证书」即可查看和管理。
+## 使用指南
 
-### DNS 验证和自动续期
+<details>
+<summary><b>编辑隧道与迁移节点</b></summary>
 
-1. 打开「证书」→「DNS 服务商」→「添加」，为账户取名并填写凭据。可以为同一家服务商添加多个账户。
-2. 点击「测试」检查能否读取域名列表。测试不会写入记录，签发时还需要目标域名的 TXT 记录读写权限。
-3. 保存后切换到「本地证书」→「申请」，输入具体域名并选择已保存的账户。按需选择隧道，阅读并同意 Let's Encrypt 服务条款后提交。无需填写邮箱。
+点击「编辑」可修改云端备注、本地地址、端口和额外参数。WOL 隧道没有本地转发地址。名称、协议、公网端口或域名由 SakuraFrp 平台管理。
 
-| 服务商 | 凭据 | 只读测试 |
+「额外参数」每行填写一项，例如 `bandwidth_limit = 2MB`。删除一行会移除该参数。密码、TOTP 种子、自定义请求头等隐藏参数会保留在服务端。可用参数见 [frpc 参数手册](https://doc.natfrp.com/frpc/manual.html)。
+
+保存时只提交有改动的字段，不会重启整个启动器。在线隧道的转发配置如未生效，请重连该隧道。
+
+点击「迁移」选择目标节点。**迁移可能改变公网入口**，请提前准备备用连接，完成后核对新的公网地址。SakuraFrp 会校验节点和协议是否可用。操作被锁定时，请先在平台解除锁定。
+
+</details>
+
+<details>
+<summary><b>申请 Let's Encrypt 证书并自动续期</b></summary>
+
+1. 打开「证书」→「DNS 服务商」→「添加」，为账户命名，选择服务商并填写下表中的凭据。同一家服务商可以添加多个账户。
+2. 点击「测试」，通过后保存。测试只读取域名列表，签发和续期还需要目标域名的 TXT 记录读写权限。
+3. 打开「本地证书」→「申请」，输入具体域名，选择 DNS 账户，按需绑定隧道。
+4. 阅读并同意 Let's Encrypt 服务条款，点击「申请并自动续期」。无需填写邮箱，可在证书列表查看申请进度和错误信息。
+
+| DNS 服务商 | 所需凭据 | 只读测试 |
 | --- | --- | --- |
 | Cloudflare | API Token | 查询区域列表 |
-| 阿里云 DNS | AccessKey ID、AccessKey Secret | DescribeDomains |
-| 腾讯云 DNSPod · API 3.0 | SecretId、SecretKey | DescribeDomainList |
-| DNSPod Token | Token ID、Token | Domain.List |
+| 阿里云 DNS | AccessKey ID、AccessKey Secret | `DescribeDomains` |
+| 腾讯云 DNSPod · API 3.0 | SecretId、SecretKey | `DescribeDomainList` |
+| [DNSPod Token](https://docs.dnspod.cn/account/dnspod-token/) | Token ID、Token | `Domain.List` |
 
-腾讯云推荐使用 API 3.0，在「访问管理」→「API 密钥管理」获取成对的 SecretId 和 SecretKey。数字 AppID 不能代替 SecretId。
+腾讯云用户可在「访问管理」→「API 密钥管理」获取 SecretId 和 SecretKey，AppID 不能代替 SecretId。传统 DNSPod Token 仅适用于主账号，数字 ID 和 Token 需分开填写。
 
-如果使用 [DNSPod Token](https://docs.dnspod.cn/account/dnspod-token/)，选择「DNSPod Token」，将数字 ID 和 Token 分别填入两个输入框。传统接口仅支持主账号。已添加的腾讯云服务商可直接在「编辑」中切换类型，重新填写两项凭据后测试并保存，原续期任务继续关联该服务商。
+管理器通过 DNS-01 验证域名，在证书有效期进入最后三分之一时自动续期，两次尝试至少间隔 12 小时。
 
-管理器通过 DNS-01 验证申请证书。剩余有效期进入最后三分之一后自动续期，两次尝试至少间隔 12 小时。申请进度和错误显示在证书列表中。
+编辑服务商时，凭据留空会保留原值。切换腾讯云认证方式时需重新填写两项凭据，已有续期任务会继续使用该服务商。旧版任务中的相同凭据会合并为一个服务商。删除服务商前，先关闭关联域名的自动续期。
 
-编辑服务商时，凭据留空会保留原值，更新后的凭据用于后续续期。使用中的服务商需要先关闭关联域名的自动续期才能删除。旧版任务中的相同凭据会合并为一个服务商。
+</details>
 
-### 导入和手动放置
+<details>
+<summary><b>导入证书与绑定隧道</b></summary>
 
-在「本地证书」点击「导入」，上传 PEM 证书链和匹配的私钥。也可以将文件放在 `/var/apps/sakurafrp/etc/FrpcWorkingDirectory/`，以实际访问的域名命名。
+在「证书」→「本地证书」点击「导入」，上传 PEM 证书链和匹配的私钥。
 
-```text
-nas.example.com.crt
-nas.example.com.key
-```
+也可以将文件放在 `/var/apps/sakurafrp/etc/FrpcWorkingDirectory/`。例如，访问域名为 `nas.example.com` 时，将证书链和私钥分别命名为 `nas.example.com.crt` 和 `nas.example.com.key`。
 
-确保应用用户 `sakurafrp` 能读取这两个文件，私钥建议只允许属主读写。刷新后可以检查配对、域名和有效期。通配符证书也按具体访问域名命名。手动添加或迁移的证书不会自动创建续期任务。
+通配符证书也按具体访问域名命名。确保应用用户 `sakurafrp` 能读取两个文件，建议仅允许属主读写私钥。刷新列表即可检查证书配对、域名和有效期。手动导入或迁移的证书不会自动创建续期任务。
 
-「应用」可使启动器重新加载证书。选择 TCP 或 HTTPS 隧道后，管理器会更新该隧道的 `auto_https`，私钥保留在 NAS 上。选择「仅本地」会保留云端设置。
+点击「应用」让启动器重新加载证书。绑定 TCP 或 HTTPS 隧道会更新云端的 `auto_https`，私钥保留在 NAS 上。选择「仅本地，不修改云端」可保留原有云端设置。
 
-## 备份与恢复
+列表总数包含 SakuraFrp 自带的 `dx.frp-leg.com`、`dx.frp-pen.com` 和 `dx.frp-ski.com`。点击列表末尾的「内置证书」即可展开查看。
 
-在「设置」使用至少 8 个字符的密码下载 age 加密备份，单独保管密码。备份包含启动器配置、官方 Web UI 证书、域名证书和私钥、ACME 账户密钥、DNS 服务商及续期任务。日志和进程锁文件不在备份范围内。
+</details>
 
-恢复会覆盖配置、服务商、续期任务和同名证书，保留其他本地证书。管理器会先校验密码、文件路径和证书配对，再停止运行中的启动器并写入文件。
+<details>
+<summary><b>备份与恢复配置</b></summary>
 
-## 开发与构建
+在「设置」→「备份」中设置至少 8 个字符的密码，下载 `.age` 文件并单独保管密码。备份包含启动器配置、官方 Web UI 证书、域名证书和私钥、ACME 账户密钥、DNS 服务商凭据及续期任务，不含日志和进程锁文件。
 
-准备 Bun、Go 1.27.4、fnpack、Bash、curl、shasum、tar 和 zstd，确保在 PATH 中可用。
+在「设置」→「恢复」中选择 `.age` 文件并输入密码。管理器会先校验密码、文件路径和证书配对，再停止运行中的启动器并写入文件。**恢复会覆盖现有配置、DNS 服务商、续期任务和同名证书**，其他本地证书会保留。
+
+</details>
+
+<a name="build"></a>
+
+## 从源码构建
+
+准备 [Bun](https://bun.sh/)、[Go 1.27.4](https://go.dev/dl/)、[fnpack](https://developer.fnnas.com/docs/cli/fnpack/)、Bash、curl、shasum、tar 和 zstd，确保它们都在 `PATH` 中。
 
 ```sh
+git clone https://github.com/LF112/sakurafrp-fnos.git
+cd sakurafrp-fnos
 bun install --frozen-lockfile
 go test ./server
 go vet ./server
 bun run pack
 ```
 
-`bun run pack` 执行 TypeScript 检查和 Rsbuild 构建，交叉编译 Linux amd64 后端，下载并校验官方启动器 3.1.9，最后通过 `fnpack build --nosign` 在仓库根目录生成 `sakurafrp.fpk`。
+[打包脚本](./scripts/package.sh)会检查 TypeScript 类型、构建前端、交叉编译 Linux amd64 后端，并下载和校验官方启动器 3.1.9 及配套 frpc。完成后，仓库根目录会生成未签名的 `sakurafrp.fpk`。
 
-每次推送到 `main` 时，[GitHub Actions](.github/workflows/release.yml) 会检查并构建本次推送的最新提交。构建成功后，工作流使用仓库自带的 `GITHUB_TOKEN` 将安装包和 SHA-256 校验文件发布到 Releases。标签格式为 `v<应用版本>-main.<运行编号>`，重跑已发布的任务会保留原产物。运行编号只区分构建，应用版本由 `fpk/manifest` 和 `package.json` 共同指定。
-
-未配置签名时，工作流将调试包标记为预发布。正式发布可在仓库 Actions Secrets 中分别配置 `FNPACK_CERT` 和 `FNPACK_KEY`，内容为飞牛开发者证书和配套私钥的完整 PEM 文本。签名失败会停止发布。请勿把签名材料放入仓库。
+<details>
+<summary>项目结构与自动发布</summary>
 
 | 路径 | 职责 |
 | --- | --- |
-| `fpk/` | 应用清单、权限、生命周期脚本和桌面入口 |
-| `scripts/package.sh` | 组装、依赖校验和打包 |
-| `server/` | Go 管理服务、进程托管、SakuraFrp API、证书和备份 |
-| `src/` | React 19、Rsbuild、Tailwind CSS、ui-sdk 和飞牛微应用 SDK |
+| [fpk/](./fpk/) | 应用清单、权限、生命周期脚本和桌面入口 |
+| [server/](./server/) | Go 管理服务、进程托管、SakuraFrp API、证书和备份 |
+| [src/](./src/) | React 19、Rsbuild、Tailwind CSS、ui-sdk 和飞牛微应用 SDK |
 
-飞牛统一网关将 `/app/sakurafrp` 转发至应用的 Unix Socket `app.sock`。管理器只接受飞牛管理员请求。飞牛 Web 桌面使用 `getPlatformConfig()` 初始化主题并订阅 `os/theme`，移动端 WebView 读取初始主题，独立浏览器沿用系统配色。
+飞牛统一网关将 `/app/sakurafrp` 转发至应用的 Unix Socket `app.sock`。管理器仅接受飞牛管理员请求，并以独立应用用户运行启动器和 frpc。
 
-## 官方文档
+飞牛 Web 桌面通过 `getPlatformConfig()` 初始化主题并订阅 `os/theme`。移动端 WebView 读取初始主题，独立浏览器跟随系统配色。
 
-- [飞牛应用开放平台](https://developer.fnnas.com/llms.txt)
-- [飞牛应用中心命令行工具](https://developer.fnnas.com/docs/cli/appcentercli/index.md)
-- [SakuraFrp 飞牛指南](https://doc.natfrp.com/app/fnos.html)
-- [frpc 基本使用指南](https://doc.natfrp.com/frpc/usage.html)
+推送到 `main` 后，[GitHub Actions](./.github/workflows/release.yml) 会检查并构建最新提交，将 FPK 和 SHA-256 校验文件发布到 GitHub Releases。标签格式为 `v<应用版本>-main.<运行编号>`。应用版本由 `fpk/manifest` 和 `package.json` 共同指定，重跑已发布的任务会保留原产物。
+
+正式发布时，在仓库 Actions Secrets 中将飞牛开发者证书和配套私钥的完整 PEM 文本分别保存为 `FNPACK_CERT` 和 `FNPACK_KEY`。两者均未配置时，工作流将未签名包标记为预发布。签名失败会停止发布。请勿将签名材料提交到仓库。
+
+</details>
+
+## 致谢
+
+- [SakuraFrp](https://www.natfrp.com/) 提供内网穿透服务、[Linux 启动器](https://doc.natfrp.com/launcher/usage.html)和 [frpc](https://doc.natfrp.com/frpc/usage.html)
+- [飞牛应用开放平台](https://developer.fnnas.com/) 提供应用打包工具、统一网关和微应用 SDK
+- [lego](https://github.com/go-acme/lego) 提供 ACME 客户端和 DNS 验证功能
+- [age](https://github.com/FiloSottile/age) 用于加密配置备份

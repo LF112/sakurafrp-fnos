@@ -2,7 +2,6 @@ import { useEffect, useState } from "react"
 import { Button } from "@ui-sdk/react/button"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs"
 import { Cable, CircleAlert, CircleCheck, RefreshCw, ScrollText, Server, Settings2, ShieldCheck, X } from "lucide-react"
-import icon from "../sakura.svg"
 import { request, type Network, type State } from "./api"
 import { Tunnels } from "./tunnels"
 import { Nodes } from "./nodes"
@@ -98,8 +97,7 @@ export function App() {
   return (
     <Tabs className="shell" orientation={small ? "horizontal" : "vertical"} value={page} onValueChange={value => setPage(value ?? "隧道")}>
       <aside>
-        <div className="brand"><img width="33" height="33" src={icon} alt="" />SakuraFrp</div>
-        <TabsList aria-label="SakuraFrp" className="nav">
+        <TabsList aria-label="功能导航" className="nav">
           {pages.map(([name, Icon]) => (
             <TabsTab key={name} value={name}><Icon size={18} />{name}</TabsTab>
           ))}

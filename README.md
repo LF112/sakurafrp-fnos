@@ -34,9 +34,11 @@
 
 ## 预览
 
+截图取自 1.5.1 版，隧道、节点和证书均使用示例数据。
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./snapshots/overview-dark.png">
-  <img src="./snapshots/overview-light.png" width="100%" alt="运行概览，显示启动器状态、运行中隧道的连接数与流量，以及公网入口到本地服务的转发路径">
+  <img src="./snapshots/overview-light.png" width="100%" alt="运行概览，两条隧道共有 8 个连接，下方列出各自的公网入口和本地服务地址">
 </picture>
 
 <details>
@@ -44,7 +46,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./snapshots/tunnels-dark.png">
-  <img src="./snapshots/tunnels-light.png" width="100%" alt="本机控制界面，显示隧道启停按钮、转发地址、连接数和上下行流量">
+  <img src="./snapshots/tunnels-light.png" width="100%" alt="本机控制，四条隧道各有启停按钮，运行中的隧道显示连接数和上下行流量">
 </picture>
 
 示例中的 `fnos` 和 `photos` 正在本机运行，`git` 和 `notes` 已停止。
@@ -55,8 +57,8 @@
 <summary>查看移动端的节点和证书管理界面</summary>
 
 <p align="center">
-  <img src="./snapshots/nodes-light.png" width="48%" alt="移动端节点搜索、带宽和负载">
-  <img src="./snapshots/certificates-dark.png" width="48%" alt="移动端证书到期时间、隧道绑定和自动续期">
+  <img src="./snapshots/nodes-light.png" width="48%" alt="移动端节点列表，显示带宽、负载及在线、满载和离线状态">
+  <img src="./snapshots/certificates-dark.png" width="48%" alt="移动端本地证书列表，显示到期天数、绑定的隧道和自动续期状态">
 </p>
 
 </details>

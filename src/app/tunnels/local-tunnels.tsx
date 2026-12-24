@@ -1,7 +1,9 @@
+import { useRef, type MouseEvent } from "react"
 import { Button } from "@ui-sdk/react/button"
 import { ArrowDown, Route, ArrowUp, Play, Power, ScrollText } from "lucide-react"
 import { bytes, type LocalTunnel, type Network, type State } from "../api"
 import { EmptyState } from "../empty-state"
+import { usePreferences } from "../preferences"
 import { ForwardRoute } from "./forward-route"
 import { TunnelIdentity } from "./tunnel-identity"
 
@@ -19,6 +21,24 @@ interface Props {
 const states = ["已停止", "启动中", "运行中", "停止中", "启动失败"]
 
 export function LocalTunnels({ state, tunnels, nodes, busy, onToggle, onOverview, onLogs }: Props) {
+  const { doubleStart } = usePreferences()
+  const lastStart = useRef<{ id: number, time: number } | null>(null)
+
+  /**
+   * 双击模式同时支持触摸连按，键盘激活仍只需一次
+   * @param event 启停按钮的点击事件
+   * @param tunnel 目标隧道
+   */
+  function handleToggle(event: MouseEvent, tunnel: LocalTunnel) {
+    if (doubleStart && !tunnel.enabled && event.detail > 0) {
+      const last = lastStart.current
+      lastStart.current = { id: tunnel.id, time: event.timeStamp }
+      if (last?.id !== tunnel.id || event.timeStamp - last.time > 700) return
+    }
+    lastStart.current = null
+    void onToggle(tunnel.id, !tunnel.enabled)
+  }
+
   if (!state.pid) {
     return <EmptyState icon={Route} title="启动器已停止"><Button className="link" onClick={onOverview}>前往概览启动</Button></EmptyState>
   }
@@ -30,7 +50,7 @@ export function LocalTunnels({ state, tunnels, nodes, busy, onToggle, onOverview
     <ul className="resources" aria-label="本机隧道">
       {tunnels.map(t => {
         const stats = t.enabled ? state.traffic?.[t.id] : undefined
-        const action = t.enabled ? "停止" : "启动"
+        const action = t.enabled ? "停止" : doubleStart ? "双击启动" : "启动"
         return <li className="resource" key={t.id}>
           <div className="resource-head">
             <TunnelIdentity tunnel={t} canStar/>
@@ -38,7 +58,7 @@ export function LocalTunnels({ state, tunnels, nodes, busy, onToggle, onOverview
             <div className="actions">
               <Button className="icon-button" aria-label={"查看 " + t.name + " 日志"} title="查看隧道日志" onClick={() => onLogs(t.name)}><ScrollText size={15}/></Button>
               <Button className={t.enabled ? "stop" : "run"} aria-label={action + "本机隧道 " + t.name + " #" + t.id}
-                disabled={busy || t.state === 3} onClick={() => onToggle(t.id, !t.enabled)} data-agent-confirm={t.enabled ? undefined : "启动本机隧道并开启自启"}>
+                disabled={busy || t.state === 3} onClick={event => handleToggle(event, t)} data-agent-confirm={t.enabled ? undefined : "启动本机隧道并开启自启"}>
                 {t.enabled ? <Power size={14}/> : <Play size={14}/>}{action}
               </Button>
             </div>

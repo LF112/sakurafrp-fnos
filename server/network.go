@@ -80,7 +80,7 @@ var autoHTTPS = regexp.MustCompile(`(?mi)^[ \t]*auto_https[ \t]*=[ \t]*([^\r\n]*
 
 // 按 SakuraFrp API v4 规范使用独立客户端标识
 func sakura(ctx context.Context, token, path string, form url.Values, dst interface{}) error {
-	if token == "" {
+	if token == "" && path != "system/clients" {
 		return errors.New("尚未配置访问密钥")
 	}
 	method := http.MethodGet
@@ -91,7 +91,9 @@ func sakura(ctx context.Context, token, path string, form url.Values, dst interf
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+token)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
 	req.Header.Set("User-Agent", "SakuraFrp-fnOS/1.0 (https://github.com/LF112/sakurafrp-fnos)")
 	if form != nil {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -107,12 +109,31 @@ func sakura(ctx context.Context, token, path string, form url.Values, dst interf
 	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusCreated {
 		var msg struct{ Msg string }
 		json.NewDecoder(res.Body).Decode(&msg)
-		return fmt.Errorf("SakuraFrp (%d) %s", res.StatusCode, strings.ReplaceAll(msg.Msg, token, "***"))
+		if token != "" {
+			msg.Msg = strings.ReplaceAll(msg.Msg, token, "***")
+		}
+		return fmt.Errorf("SakuraFrp (%d) %s", res.StatusCode, msg.Msg)
 	}
 	if err = json.NewDecoder(res.Body).Decode(dst); err != nil {
 		return fmt.Errorf("无法读取 %s 响应：%w", path, err)
 	}
 	return nil
+}
+
+// 仅按需查询官方公布的版本，不向浏览器传递安装包或下载地址
+func handleVersions(w http.ResponseWriter, r *http.Request) {
+	type release struct {
+		Version string `json:"ver"`
+	}
+	var clients struct {
+		Unix release `json:"unix"`
+		Frpc release `json:"frpc"`
+	}
+	err := sakura(r.Context(), "", "system/clients", nil, &clients)
+	if err == nil && (clients.Unix.Version == "" || clients.Frpc.Version == "") {
+		err = errors.New("暂时无法获取官方版本")
+	}
+	respond(w, map[string]string{"launcher": clients.Unix.Version, "frpc": clients.Frpc.Version}, err)
 }
 
 // 并行读取独立的账户数据，单项失败时仍可查看其余结果

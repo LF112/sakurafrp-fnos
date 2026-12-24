@@ -12,6 +12,7 @@ import { Secret } from "../secret"
 import { Upload } from "../upload"
 import { download } from "../download"
 import { RemoteControl } from "./remote-control"
+import { Preferences } from "./preferences"
 
 interface Props {
   state: State // 当前配置
@@ -48,6 +49,7 @@ export function Settings({ state, onRun, refresh, onConnected }: Props) {
     try {
       await onRun("settings", {
         token, level: data.get("level"), tls: data.has("tls"), trafficOpt: Number(data.get("trafficOpt")),
+        bypassProxy: cfg.customProxy ? undefined : data.has("bypassProxy"), autoUpdate: data.has("autoUpdate"),
       }, "设置已保存")
       form.reset()
       if (!state.configured) {
@@ -84,26 +86,33 @@ export function Settings({ state, onRun, refresh, onConnected }: Props) {
   return (
     <Tabs defaultValue="connection" className="workspace">
       <PageHeader title="设置" refresh={refresh}/>
-      <div className="view-bar"><TabsList className="subnav" aria-label="设置分组">
+      <div className="view-bar"><TabsList className="subnav settings-nav" aria-label="设置分组">
         <TabsTab value="connection">连接设置</TabsTab>
         <TabsTab value="remote">远程控制</TabsTab>
         <TabsTab value="backup">备份与恢复</TabsTab>
+        <TabsTab value="preferences">偏好与关于</TabsTab>
       </TabsList></div>
       <TabsPanel value="connection"><section className="settings">
         <h2>账户与连接</h2>
-        <form className="fields" key={[cfg.frpc_log_level, cfg.frpc_force_tls, cfg.frpc_traffic_opt, state.configured].join("-")} onSubmit={handleSave}>
+        <form className="fields" key={[cfg.frpc_log_level, cfg.frpc_force_tls, cfg.frpc_traffic_opt, cfg.bypassProxy, cfg.autoUpdate, state.configured].join("-")} onSubmit={handleSave}>
           <Secret name="token" label="SakuraFrp 访问密钥" optional={state.configured}/>
           <small>更换密钥后需重新选择本机自启隧道</small>
           <Choice label="日志级别" name="level" initial={cfg.frpc_log_level} items={{ error: "错误", warn: "警告", info: "信息", debug: "调试", trace: "跟踪" }}/>
           <Choice label="连接优化策略" name="trafficOpt" initial={String(cfg.frpc_traffic_opt)} items={strategies}/>
           <small>建议保持自动，手动模式仅用于排查连接问题</small>
-          <label className="flex items-center justify-between">强制 TLS 加密
+          <label className="option-switch">强制 TLS 加密
             <Switch name="tls" defaultChecked={cfg.frpc_force_tls}><SwitchThumb/></Switch>
+          </label>
+          <label className="option-switch">绕过系统代理
+            <Switch name="bypassProxy" disabled={cfg.customProxy} defaultChecked={cfg.bypassProxy}><SwitchThumb/></Switch>
+          </label>
+          {cfg.customProxy && <small>启动器已使用自定义代理，无法在这里切换</small>}
+          <label className="option-switch">启动器自动下载更新
+            <Switch name="autoUpdate" defaultChecked={cfg.autoUpdate}><SwitchThumb/></Switch>
           </label>
           {error && <p role="alert" className="alert">{error}</p>}
           <Button type="submit" className="primary justify-self-start" disabled={saving} data-agent-confirm="修改启动器配置">{saving ? "保存中…" : "保存设置"}</Button>
         </form>
-        <div className="versions"><span>启动器 <b>{cfg.version || "3.1.9"}</b></span><span>frpc <b>{cfg.last_frpc_version || "—"}</b></span></div>
       </section></TabsPanel>
       <TabsPanel value="remote"><section className="settings"><RemoteControl key={state.pid} state={state} onRun={onRun}/></section></TabsPanel>
       <TabsPanel value="backup"><section className="settings">
@@ -121,6 +130,7 @@ export function Settings({ state, onRun, refresh, onConnected }: Props) {
           </ActionDialog>
         </div>
       </section></TabsPanel>
+      <TabsPanel value="preferences"><Preferences settings={cfg}/></TabsPanel>
     </Tabs>
   )
 }

@@ -17,6 +17,11 @@ export interface State {
     frpc_force_tls: boolean // 强制加密
     frpc_traffic_opt: number // 连接优化策略
     remote_management: boolean // 官方远程管理
+    remote_management_allow_config: boolean // 允许远程修改配置
+    remote_management_allow_update: boolean // 允许远程执行更新
+    bypassProxy: boolean // 启动器不使用系统代理
+    customProxy: boolean // 已指定自定义代理
+    autoUpdate: boolean // 启动器自动检查更新
     webui_port: number // 官方 Web UI 端口
     version: string // 启动器版本
     last_frpc_version: string // 本地客户端版本
@@ -155,7 +160,7 @@ export function useManager(live: boolean) {
     const result = await action.trigger({ path, data })
     if (path === "settings" || path === "restore") {
       void cloud.mutate(undefined)
-    } else if (path !== "dns" && path !== "acme" && path !== "remote") {
+    } else if (path !== "dns" && path !== "acme" && !path.startsWith("remote")) {
       void cloud.mutate()
     }
     return result
@@ -171,6 +176,11 @@ export function useManager(live: boolean) {
     handleRefresh,
     run,
   }
+}
+
+// 仅在用户主动检查时查询官方发布版本
+export function useVersions() {
+  return useSWRMutation("versions", () => read<{ launcher: string, frpc: string }>("versions"))
 }
 
 /**

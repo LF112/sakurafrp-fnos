@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -59,6 +60,25 @@ func (m *manager) handleRemote(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			err = writeFile(passwordFile, []byte(cfg.passwordPrefix()+body.Password))
 		}
+	}
+	respond(w, true, err)
+}
+
+// 3.1.9 的 UpdateConfig 不写入远程权限，需在启动器停止后单独更新
+func (m *manager) handlePermissions(w http.ResponseWriter, r *http.Request) {
+	var body struct{ AllowConfig, AllowUpdate bool }
+	if !decode(w, r, &body) {
+		return
+	}
+	m.Lock()
+	defer m.Unlock()
+	cfg, err := readSettings()
+	if err == nil && (cfg.AllowConfig != body.AllowConfig || cfg.AllowUpdate != body.AllowUpdate) {
+		err = m.updateConfig(func(raw map[string]json.RawMessage) error {
+			raw["remote_management_allow_config"], _ = json.Marshal(body.AllowConfig)
+			raw["remote_management_allow_update"], _ = json.Marshal(body.AllowUpdate)
+			return nil
+		})
 	}
 	respond(w, true, err)
 }

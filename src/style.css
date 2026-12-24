@@ -255,8 +255,11 @@ button.sort-load[aria-pressed="true"] { color: var(--link); }
 .settings { display: grid; gap: 16px; max-width: 640px; padding: 18px 20px; }
 .settings h2 span { margin-left: 6px; }
 .settings > p { color: var(--dim); }
-.versions { display: flex; gap: 16px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; color: var(--dim); font-size: 12px; }
-.versions b { font-weight: 500; color: var(--secondary); font-variant-numeric: tabular-nums; }
+.about { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 16px; }
+.about a { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.about .actions { gap: 16px; }
+.version-row { display: grid; grid-template-columns: 5em minmax(0, 1fr) auto; gap: 8px; align-items: center; color: var(--dim); }
+.version-row b { font-weight: 500; color: var(--secondary); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .remote-access > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding: 12px 0; }
 .remote-access > div:last-child { border-bottom: 1px solid var(--line); }
 .remote-access code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
@@ -354,10 +357,18 @@ button.sort-load[aria-pressed="true"] { color: var(--link); }
   .log-head .actions { width: 100%; justify-content: space-between; gap: 6px; }
   .log-scroll { --content-padding: 8px 10px; }
 }
+@media (max-width: 410px) {
+  .settings-nav { width: 100%; }
+  .settings-nav button { flex: auto; padding-inline: 6px; }
+  .version-row { grid-template-columns: 4.5em minmax(0, 1fr) auto; }
+}
 @media (max-width: 365px) {
   :root { --gutter: 10px; }
   .view-bar, .actions { gap: 5px; }
   .subnav button { padding-inline: 8px; }
+  .settings-nav button { padding-inline: 3px; font-size: 12px; }
+  .version-row { grid-template-columns: 4.5em 1fr; }
+  .version-row > span:last-child { grid-column: 2; }
   .resource-head > .actions { flex: 1 1 auto; }
   .modal { --modal-padding: 16px; }
 }

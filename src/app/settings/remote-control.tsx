@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { Button } from "@ui-sdk/react/button"
 import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox"
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
-import { ExternalLink, Eye, EyeOff, Settings2 } from "lucide-react"
+import { ExternalLink, Eye, EyeOff, Settings2, ShieldCheck } from "lucide-react"
 import { type Run, type State, usePost } from "../api"
 import { ActionDialog } from "../action-dialog"
 import { Secret } from "../secret"
@@ -21,6 +21,7 @@ interface Revealed {
 
 export function RemoteControl({ state, onRun }: Props) {
   const { remote_management: enabled, webui_port: port } = state.settings
+  const { remote_management_allow_config: config, remote_management_allow_update: update } = state.settings
   const [shown, setShown] = useState<Revealed>()
   const [error, setError] = useState("")
   const reveal = usePost("password")
@@ -64,6 +65,17 @@ export function RemoteControl({ state, onRun }: Props) {
     }, "远程控制设置已保存")
   }
 
+  /**
+   * 修改权限会重启运行中的启动器，和密码设置分开保存
+   * @param data 本机允许的远程操作
+   */
+  async function handlePermissions(data: FormData) {
+    const allowConfig = data.has("allowConfig")
+    const allowUpdate = data.has("allowUpdate")
+    if (allowConfig === config && allowUpdate === update) return
+    await onRun("remote/permissions", { allowConfig, allowUpdate }, "远程操作权限已保存")
+  }
+
   return <>
     <div className="flex items-center justify-between">
       <h2>远程控制 <span className={enabled ? "online" : "muted"}><i className="dot"/>{enabled ? "已开启" : "未开启"}</span></h2>
@@ -89,8 +101,8 @@ export function RemoteControl({ state, onRun }: Props) {
       })}
     </div>
     {error && <p className="alert" role="alert">{error}</p>}
-    <div className="actions justify-between">
-      <span className="muted">官方 Web UI 端口　{port > 0 ? port : "未开启"}</span>
+    <span className="muted">官方 Web UI 端口　{port > 0 ? port : "未开启"}</span>
+    <div className="actions">
       {state.pid ? <ActionDialog title="远程控制设置" trigger={<><Settings2 size={15}/>远程控制设置</>} submit="保存"
         description="关闭远程控制或更换密码会断开现有远程控制会话"
         onOpen={() => setShown(undefined)} onSubmit={handleSave}>
@@ -105,6 +117,16 @@ export function RemoteControl({ state, onRun }: Props) {
         </label>
         <small>勾选后在本机明文保存，取消勾选会删除此副本</small>
       </ActionDialog> : <span className="muted">启动后可修改远程控制设置</span>}
+      <ActionDialog title="远程操作权限" trigger={<><ShieldCheck size={15}/>远程操作权限</>}
+        description={state.pid ? "修改权限会重启启动器，所有本机隧道会短暂断开" : "权限将在下次启动时生效"}
+        submit={state.pid ? "保存并重启" : "保存"} onOpen={() => setShown(undefined)} onSubmit={handlePermissions}>
+        <label className="option-switch">允许远程修改启动器配置
+          <Switch name="allowConfig" defaultChecked={config}><SwitchThumb/></Switch>
+        </label>
+        <label className="option-switch">允许远程执行更新
+          <Switch name="allowUpdate" defaultChecked={update}><SwitchThumb/></Switch>
+        </label>
+      </ActionDialog>
     </div>
   </>
 }

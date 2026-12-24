@@ -31,8 +31,6 @@ type settings struct {
 	publicSettings
 	WebPassword    string `json:"webui_pass"`
 	RemoteKey      string `json:"remote_management_key"`
-	AllowConfig    bool   `json:"remote_management_allow_config"`
-	AllowUpdate    bool   `json:"remote_management_allow_update"`
 	Proxy          string `json:"api_proxy"`
 	UpdateInterval int32  `json:"update_interval"`
 	Token          string `json:"token,omitempty"`
@@ -40,21 +38,23 @@ type settings struct {
 
 // 状态接口只返回这组公开字段
 type publicSettings struct {
-	Tunnels    []int  `json:"auto_start_tunnels"`
-	Level      string `json:"frpc_log_level"`
-	TLS        bool   `json:"frpc_force_tls"`
-	TrafficOpt int32  `json:"frpc_traffic_opt"`
-	Remote     bool   `json:"remote_management"`
-	Port       int    `json:"webui_port"`
-	Version    string `json:"version"`
-	Frpc       string `json:"last_frpc_version"`
+	Tunnels     []int  `json:"auto_start_tunnels"`
+	Level       string `json:"frpc_log_level"`
+	TLS         bool   `json:"frpc_force_tls"`
+	TrafficOpt  int32  `json:"frpc_traffic_opt"`
+	Remote      bool   `json:"remote_management"`
+	AllowConfig bool   `json:"remote_management_allow_config"`
+	AllowUpdate bool   `json:"remote_management_allow_update"`
+	Port        int    `json:"webui_port"`
+	Version     string `json:"version"`
+	Frpc        string `json:"last_frpc_version"`
 }
 
 // 使用官方启动器的配置作为唯一数据源
 func readSettings() (settings, error) {
 	cfg := settings{
-		publicSettings: publicSettings{Level: "info", Port: -1, Tunnels: []int{}},
-		UpdateInterval: -1, AllowConfig: true, AllowUpdate: true,
+		publicSettings: publicSettings{Level: "info", Port: -1, Tunnels: []int{}, AllowConfig: true, AllowUpdate: true},
+		UpdateInterval: -1,
 	}
 	data, err := os.ReadFile("config.json")
 	if errors.Is(err, os.ErrNotExist) {
@@ -227,8 +227,15 @@ func (m *manager) handleState(w http.ResponseWriter, r *http.Request) {
 		local = m.child.tunnels
 		stats = m.child.stats
 	}
+	// 自定义代理可能包含用户名和密码，只提供界面所需的开关状态
+	options := struct {
+		publicSettings
+		BypassProxy bool `json:"bypassProxy"`
+		CustomProxy bool `json:"customProxy"`
+		AutoUpdate  bool `json:"autoUpdate"`
+	}{cfg.publicSettings, cfg.Proxy != "system", cfg.Proxy != "" && cfg.Proxy != "system", cfg.UpdateInterval != -1}
 	respond(w, map[string]interface{}{
-		"pid": pid, "since": since, "failure": m.failure, "configured": cfg.Token != "", "settings": cfg.publicSettings,
+		"pid": pid, "since": since, "failure": m.failure, "configured": cfg.Token != "", "settings": options,
 		"remoteConfigured": cfg.RemoteKey != "", "remoteSaved": remotePassword != "", "webuiConfigured": cfg.WebPassword != "",
 		"local": local, "traffic": stats,
 		"logs": recentLogs(cfg.Token, cfg.WebPassword, remotePassword, cfg.RemoteKey), "certificates": certs, "providers": m.providerList(),
@@ -238,9 +245,10 @@ func (m *manager) handleState(w http.ResponseWriter, r *http.Request) {
 // 运行中通过本机接口更新 frpc 选项，替换访问密钥才需要重启
 func (m *manager) handleSettings(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Token, Level string
-		TLS          bool
-		TrafficOpt   *int32
+		Token, Level            string
+		TLS                     bool
+		TrafficOpt              *int32
+		BypassProxy, AutoUpdate *bool
 	}
 	if !decode(w, r, &body) {
 		return
@@ -263,20 +271,34 @@ func (m *manager) handleSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	m.Lock()
 	defer m.Unlock()
+	cfg, err := readSettings()
+	if err != nil {
+		respond(w, nil, err)
+		return
+	}
+	cfg.Level, cfg.TLS = body.Level, body.TLS
+	if body.TrafficOpt != nil {
+		cfg.TrafficOpt = *body.TrafficOpt
+	}
+	if body.BypassProxy != nil && (cfg.Proxy == "" || cfg.Proxy == "system") {
+		cfg.Proxy = "system"
+		if *body.BypassProxy {
+			cfg.Proxy = ""
+		}
+	}
+	// 只在重新启用时恢复官方默认周期，保留手动配置的间隔
+	if body.AutoUpdate != nil {
+		if !*body.AutoUpdate {
+			cfg.UpdateInterval = -1
+		} else if cfg.UpdateInterval == -1 {
+			cfg.UpdateInterval = 86400
+		}
+	}
 	if m.child != nil && body.Token == "" {
-		cfg, err := readSettings()
-		if err != nil {
-			respond(w, nil, err)
-			return
-		}
-		cfg.Level, cfg.TLS = body.Level, body.TLS
-		if body.TrafficOpt != nil {
-			cfg.TrafficOpt = *body.TrafficOpt
-		}
 		respond(w, true, m.updateService(r.Context(), cfg, ""))
 		return
 	}
-	err := m.updateConfig(func(raw map[string]json.RawMessage) error {
+	err = m.updateConfig(func(raw map[string]json.RawMessage) error {
 		if body.Token != "" {
 			var old string
 			json.Unmarshal(raw["token"], &old)
@@ -289,6 +311,12 @@ func (m *manager) handleSettings(w http.ResponseWriter, r *http.Request) {
 		raw["frpc_force_tls"], _ = json.Marshal(body.TLS)
 		if body.TrafficOpt != nil {
 			raw["frpc_traffic_opt"], _ = json.Marshal(*body.TrafficOpt)
+		}
+		if body.BypassProxy != nil {
+			raw["api_proxy"], _ = json.Marshal(cfg.Proxy)
+		}
+		if body.AutoUpdate != nil {
+			raw["update_interval"], _ = json.Marshal(cfg.UpdateInterval)
 		}
 		return nil
 	})

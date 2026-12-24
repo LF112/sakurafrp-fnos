@@ -1,9 +1,9 @@
 import { useState } from "react"
 import { Button } from "@ui-sdk/react/button"
-import { Input } from "@ui-sdk/react/input"
+import { Input, InputClear, InputGroup } from "@ui-sdk/react/input"
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs"
-import { Activity, ArrowRight, Play, RotateCw, Square } from "lucide-react"
+import { Activity, ArrowRight, Play, RotateCw, Search, Square, X } from "lucide-react"
 import { duration, type LocalTunnel, type Network, type Run, type State, type Tunnel } from "../api"
 import { ask } from "../confirm-dialog"
 import { CreateTunnel } from "./create-tunnel"
@@ -13,25 +13,27 @@ import { TunnelActions } from "./tunnel-actions"
 interface Props {
   state: State // 本地启动器状态
   network?: Network // 账户隧道和节点
+  networkFailed: boolean // 账户请求失败
   busy: boolean // 是否正在处理操作
   onRun: Run // 管理操作
   onSettings: () => void // 打开设置
 }
 
-export function Tunnels({ state, network, busy, onRun, onSettings }: Props) {
+export function Tunnels({ state, network, networkFailed, busy, onRun, onSettings }: Props) {
   const [error, setError] = useState("")
   const [query, setQuery] = useState("")
   const keyword = query.trim().toLowerCase()
   const selected = state.settings.auto_start_tunnels ?? []
   const local = Object.values(state.local ?? {})
-  const tunnels = network?.tunnels.filter(matches)
+  const tunnels = network?.tunnels.filter(matches) ?? []
 
   /**
    * 分别搜索启动器快照和云端列表
    * @param t 对应视图中的隧道
    */
   function matches(t: LocalTunnel | Tunnel) {
-    return [t.name, t.id, t.type, t.note, t.remote, t.local_ip, t.local_port].join(" ").toLowerCase().includes(keyword)
+    const address = t.type === "wol" ? "" : t.local_ip + ":" + t.local_port
+    return [t.name, "#" + t.id, t.type, t.note, t.remote, address].join(" ").toLowerCase().includes(keyword)
   }
 
   /**
@@ -124,45 +126,54 @@ export function Tunnels({ state, network, busy, onRun, onSettings }: Props) {
         </div>
         <div className="actions">
           {!state.configured ? <Button className="primary" onClick={onSettings}>前往设置<ArrowRight size={15}/></Button> : state.pid ? <>
-            <Button disabled={busy} onClick={() => handleService("重启")}><RotateCw size={14}/>重启</Button>
-            <Button disabled={busy} onClick={() => handleService("停止")}><Square size={13}/>停止</Button>
-          </> : <Button disabled={busy} className="primary" onClick={() => handleService("启动")}><Play size={14}/>启动</Button>}
+            <Button disabled={busy} onClick={() => handleService("重启")}><RotateCw size={14}/>重启<span className="sr-only">启动器</span></Button>
+            <Button disabled={busy} onClick={() => handleService("停止")}><Square size={13}/>停止<span className="sr-only">启动器</span></Button>
+          </> : <Button disabled={busy} className="primary" onClick={() => handleService("启动")}><Play size={14}/>启动<span className="sr-only">启动器</span></Button>}
         </div>
       </section>
       {error && <p className="alert" role="alert">{error}</p>}
       {state.configured ? <Tabs className="tunnel-views" defaultValue={state.pid ? "local" : "account"}>
         <div className="toolbar">
           <TabsList aria-label="隧道视图">
-            <TabsTab value="local">本机控制 {local.length}</TabsTab>
+            <TabsTab value="local">本机控制 {state.local && local.length}</TabsTab>
             <TabsTab value="account">账户隧道 {network?.tunnels.length}</TabsTab>
           </TabsList>
           {network && <div className="actions"><CreateTunnel network={network} onRun={onRun} /></div>}
         </div>
         <div className="toolbar">
-          <Input type="search" className="search" aria-label="搜索隧道" placeholder="搜索名称、编号或地址" value={query} onValueChange={setQuery}/>
+          <InputGroup className="search">
+            <Search size={16} aria-hidden="true"/>
+            <Input type="search" aria-label="搜索隧道" placeholder="搜索名称、编号或地址" value={query} onValueChange={setQuery}/>
+            <InputClear aria-label="清空搜索"><X size={15} aria-hidden="true"/></InputClear>
+          </InputGroup>
           {state.pid > 0 && <Button className="link" onClick={handleReload} disabled={busy}><RotateCw size={14}/>同步隧道</Button>}
         </div>
         <TabsPanel value="local">
           <LocalTunnels state={state} tunnels={local.filter(matches)} busy={busy} onToggle={handleToggle}/>
         </TabsPanel>
         <TabsPanel value="account">
-          {network && <p className="muted mb-3">{network.tunnels.filter(t => t.online).length} / {network.tunnels.length} 在线　·　{network.tunnels.filter(t => enabled(t.id)).length} 条本机自启</p>}
-          {network && tunnels?.length ? <div className="table-wrap"><table className="tunnels">
-            <thead><tr><th>名称</th><th>节点</th><th>公网 → 本地</th><th>状态</th><th>本机自启</th><th>操作</th></tr></thead>
-            <tbody>{tunnels.map(t => <tr key={t.id}>
-              <td><strong>{t.name}</strong><small>#{t.id}　{t.type.toUpperCase()}</small>
-                {t.note && <small className="tunnel-note" title={t.note}>{t.note}</small>}
-              </td>
-              <td>{network.nodes[t.node]?.name ?? "#" + t.node}</td>
-              <td>{t.remote || "—"}{t.type !== "wol" && <small>{t.local_ip}:{t.local_port}</small>}</td>
-              <td><span className={t.online ? "online" : "muted"}><i className="dot" />{t.online ? "在线" : t.status ? "受限" : "离线"}</span></td>
-              <td><Switch aria-label={t.name + " 本机自启"} disabled={busy} checked={enabled(t.id)}
-                onCheckedChange={checked => handleToggle(t.id, checked)} data-agent-confirm="更改本机自启列表">
-                <SwitchThumb/>
-              </Switch></td>
-              <td><TunnelActions tunnel={t} network={network} busy={busy} onRun={onRun} onDelete={handleDelete} /></td>
-            </tr>)}</tbody>
-          </table></div> : <p className="empty">{!network ? "正在同步隧道…" : keyword ? "没有匹配的隧道" : "暂无隧道"}</p>}
+          {network && tunnels.length > 0 ? <>
+            <p className="muted mb-3">{tunnels.filter(t => t.online).length} / {tunnels.length} 在线　·　{tunnels.filter(t => enabled(t.id)).length} 条本机自启</p>
+            <div className="table-wrap"><table className="tunnels">
+              <thead><tr><th>名称</th><th>节点</th><th>公网 → 本地</th><th>状态</th><th>本机自启</th><th>操作</th></tr></thead>
+              <tbody>{tunnels.map(t => <tr key={t.id}>
+                <td><strong>{t.name}</strong><small>#{t.id}　{t.type.toUpperCase()}</small>
+                  {t.note && <small className="tunnel-note" title={t.note}>{t.note}</small>}
+                </td>
+                <td>{network.nodes[t.node]?.name ?? "#" + t.node}</td>
+                <td>{t.remote || "—"}{t.type !== "wol" && <small>{t.local_ip}:{t.local_port}</small>}</td>
+                <td><span className={t.online ? "online" : t.status ? "warn" : "muted"}><i className="dot" />{t.online ? "在线" : t.status ? "受限" : "离线"}</span></td>
+                <td><Switch aria-label={t.name + " 本机自启"} disabled={busy} checked={enabled(t.id)}
+                  onCheckedChange={checked => handleToggle(t.id, checked)} data-agent-confirm="更改本机自启列表">
+                  <SwitchThumb/>
+                </Switch></td>
+                <td><TunnelActions tunnel={t} network={network} busy={busy} onRun={onRun} onDelete={handleDelete} /></td>
+              </tr>)}</tbody>
+            </table></div>
+          </> : <p className="empty" role="status">
+            {!network ? (networkFailed ? "账户隧道加载失败，请刷新重试" : "正在同步隧道…")
+              : !network.tunnels.length ? "暂无账户隧道" : "没有匹配的隧道"}
+          </p>}
         </TabsPanel>
       </Tabs> : <p className="empty">配置访问密钥后即可同步隧道</p>}
     </>

@@ -17,10 +17,10 @@ export function LocalTunnels({ state, tunnels, busy, onToggle }: Props) {
     return <p className="empty">请先启动启动器，或在账户隧道中设置本机自启</p>
   }
   if (!state.local) {
-    return <p className="empty">正在连接本机启动器…</p>
+    return <p className="empty" role="status">正在连接本机启动器…</p>
   }
   if (!tunnels.length) {
-    return <p className="empty">{Object.keys(state.local).length ? "没有匹配的隧道" : "暂无本机隧道，请同步隧道"}</p>
+    return <p className="empty" role="status">{Object.keys(state.local).length ? "没有匹配的隧道" : "暂无本机隧道，请同步隧道"}</p>
   }
 
   return <>

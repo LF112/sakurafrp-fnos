@@ -138,6 +138,7 @@ export function useManager(tunnels: boolean) {
   return {
     state: local.data,
     network: cloud.data,
+    networkFailed: Boolean(cloud.error),
     error: local.error ?? cloud.error,
     loading: local.isValidating || cloud.isValidating,
     busy: action.isMutating,

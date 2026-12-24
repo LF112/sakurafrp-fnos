@@ -23,7 +23,7 @@ const pages = [
 export function App() {
   const [small, setSmall] = useState(compact.matches)
   const [page, setPage] = useState("隧道")
-  const { state, network, error, loading, busy, handleRefresh, run } = useManager(page === "隧道")
+  const { state, network, networkFailed, error, loading, busy, handleRefresh, run } = useManager(page === "隧道")
   const [dismissed, setDismissed] = useState<Error>()
   const [notice, setNotice] = useState("")
   const [warning, setWarning] = useState("")
@@ -94,7 +94,7 @@ export function App() {
             <p key={text + i} className="alert">{text}</p>
           ))}
           <TabsPanel value="隧道">
-            <Tunnels state={state} network={network} busy={busy} onRun={handleRun} onSettings={() => setPage("设置")} />
+            <Tunnels state={state} network={network} networkFailed={networkFailed} busy={busy} onRun={handleRun} onSettings={() => setPage("设置")} />
           </TabsPanel>
           <TabsPanel value="节点"><Nodes network={network} configured={state.configured} /></TabsPanel>
           <TabsPanel value="证书"><Certificates certificates={state.certificates} providers={state.providers} tunnels={network?.tunnels ?? []} onRun={handleRun} /></TabsPanel>

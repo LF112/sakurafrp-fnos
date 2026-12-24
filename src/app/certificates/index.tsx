@@ -1,9 +1,12 @@
-import { useState, type ReactElement } from "react"
+import { useRef, useState, type ReactNode, type ReactElement } from "react"
+import { Button } from "@ui-sdk/react/button"
+import { EmptyState } from "../empty-state"
+import { PageHeader } from "../page-header"
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible"
 import { Field, FieldLabel } from "@ui-sdk/react/field"
 import { Input } from "@ui-sdk/react/input"
 import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox"
-import { Folder, Plus, Upload as UploadIcon } from "lucide-react"
+import { Folder, Globe, ShieldCheck, Plus, Upload as UploadIcon } from "lucide-react"
 import type { Certificate, Provider, Run, Tunnel } from "../api"
 import { ActionDialog } from "../action-dialog"
 import { Choice } from "../choice"
@@ -18,14 +21,16 @@ import { Upload } from "../upload"
 const builtInDomains = new Set(["dx.frp-leg.com", "dx.frp-pen.com", "dx.frp-ski.com"])
 
 interface Props {
+  refresh: ReactNode // 刷新入口
   certificates: Certificate[] // 本地证书及任务
   providers: Provider[] // 已保存的 DNS 服务商
   tunnels: Tunnel[] // 账户隧道
   onRun: Run // 管理操作
 }
 
-export function Certificates({ certificates, providers, tunnels, onRun }: Props) {
+export function Certificates({ certificates, providers, tunnels, refresh, onRun }: Props) {
   const [tab, setTab] = useState("local")
+  const dnsTab = useRef<HTMLButtonElement>(null)
   const choices = Object.fromEntries(providers.map(p => [p.id, p.name + " · " + providerKinds[p.kind]]))
   const targets: Record<string, string> = { "0": "仅本地，不修改云端" }
   for (const tunnel of tunnels) {
@@ -70,13 +75,9 @@ export function Certificates({ certificates, providers, tunnels, onRun }: Props)
   }
 
   return (
-    <Tabs className="certificates" value={tab} onValueChange={value => setTab(value ?? "local")}>
-      <div className="toolbar">
-        <TabsList aria-label="证书管理">
-          <TabsTab value="local">本地证书 {certificates.length}</TabsTab>
-          <TabsTab value="dns">DNS 服务商 {providers.length}</TabsTab>
-        </TabsList>
-        {tab === "dns" ? <div className="actions"><ProviderDialog onRun={onRun}/></div> : <div className="actions">
+    <Tabs className="workspace certificates" value={tab} onValueChange={value => setTab(value ?? "local")}>
+      <PageHeader title="证书" refresh={refresh}>
+        {tab === "dns" ? <ProviderDialog onRun={onRun}/> : <>
           <ActionDialog title="导入证书" submit="导入" trigger={<><UploadIcon size={15}/>导入</>}
             description="覆盖同名证书并重启运行中的启动器，选择隧道将更新其 auto_https" onSubmit={handleImport}>
             {domainField}
@@ -92,23 +93,28 @@ export function Certificates({ certificates, providers, tunnels, onRun }: Props)
             <label className="flex items-center gap-2 text-sm"><Checkbox name="agree" required><CheckboxIndicator/></Checkbox>
               同意 <a href="https://letsencrypt.org/repository/" target="_blank" rel="noreferrer">Let's Encrypt 服务条款</a>
             </label>
-          </ActionDialog> : <ActionDialog title="申请证书" className="primary" trigger={<><Plus size={16}/>申请</>}
-            description="申请前请先添加 DNS 服务商" submit="前往配置" onSubmit={async () => setTab("dns")} />}
-        </div>}
-      </div>
+          </ActionDialog> : <Button className="primary" onClick={() => {
+            setTab("dns")
+            dnsTab.current?.focus()
+          }}><Plus size={15}/>配置签发服务商</Button>}
+        </>}
+      </PageHeader>
+      <div className="view-bar"><TabsList className="subnav" aria-label="证书管理">
+        <TabsTab value="local">本地证书<span>{certificates.length}</span></TabsTab>
+        <TabsTab ref={dnsTab} value="dns">DNS 服务商<span>{providers.length}</span></TabsTab>
+      </TabsList></div>
       <TabsPanel value="dns">
         {providers.map(provider => <ProviderRow key={provider.id} provider={provider}
           count={certificates.filter(cert => cert.provider === provider.name).length} onRun={onRun}/>)}
-        {!providers.length && <p className="empty">暂无 DNS 服务商</p>}
+        {!providers.length && <EmptyState icon={Globe} title="暂无 DNS 服务商"><p>添加服务商后可申请证书并自动续期</p></EmptyState>}
       </TabsPanel>
       <TabsPanel value="local">
         <div className="cert-list">
-          {regularRows}
+          {regularRows.length ? regularRows : <EmptyState icon={ShieldCheck} title="暂无自定义证书"><p>可导入已有证书，或通过 DNS 验证签发</p></EmptyState>}
           {builtInRows.length > 0 && <Collapsible>
             <CollapsibleTrigger>内置证书 {builtInRows.length}</CollapsibleTrigger>
             <CollapsiblePanel>{builtInRows}</CollapsiblePanel>
           </Collapsible>}
-          {!certificates.length && <p className="empty">暂无证书</p>}
         </div>
         <p className="path"><Folder size={15}/> /var/apps/sakurafrp/etc/FrpcWorkingDirectory</p>
       </TabsPanel>

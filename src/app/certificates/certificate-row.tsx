@@ -16,7 +16,7 @@ export function CertificateRow({ cert, tunnels, tunnelField, onRun }: Props) {
 
   return (
     <section className="cert">
-      <FileKey2 className="cert-icon" size={21} />
+      <span className="resource-icon cert-icon"><FileKey2 size={20}/></span>
       <div className="grow min-w-0">
         <strong>{cert.domain}</strong>
         <small>{[cert.issuer, cert.provider ? cert.provider + " 自动续期" : "本地", ...linked.map(t => t.name)].filter(Boolean).join("　·　")}</small>
@@ -24,7 +24,7 @@ export function CertificateRow({ cert, tunnels, tunnelField, onRun }: Props) {
       </div>
       <div className="expiry">
         {cert.error ? <span className="warn">{cert.error}</span> : <>
-          <span className={days <= 14 ? "warn" : "online"}>{days} 天后到期</span>
+          <span className={days <= 0 ? "failed" : days <= 14 ? "warn" : "online"}>{days <= 0 ? "已到期" : days + " 天后到期"}</span>
           <small>{new Date(cert.expires * 1000).toLocaleDateString("zh-CN")}</small>
         </>}
       </div>

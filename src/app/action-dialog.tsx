@@ -3,7 +3,10 @@ import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, 
 import { Button } from "@ui-sdk/react/button"
 
 interface Props {
-  trigger: ReactNode // 入口
+  open?: boolean // 菜单打开的对话框
+  onOpenChange?: (open: boolean) => void // 同步菜单对话框状态
+  finalFocus?: () => HTMLElement | null // 关闭后返回的菜单按钮
+  trigger?: ReactNode // 入口
   title: string // 对话框标题
   description: string // 操作影响
   submit: string // 确认按钮
@@ -14,12 +17,26 @@ interface Props {
   onSubmit: (data: FormData) => Promise<void | false> // 取消二次确认时保留表单
 }
 
-export function ActionDialog({ trigger, title, description, submit, className, children, onOpen, onTest, onSubmit }: Props) {
-  const [open, setOpen] = useState(false)
+export function ActionDialog({ trigger, title, description, submit, className, children, onOpen, onTest, onSubmit, open: controlled, onOpenChange, finalFocus }: Props) {
+  const [internalOpen, setInternalOpen] = useState(false)
   const [pending, setPending] = useState<"test" | "submit" | null>(null)
   const busy = pending !== null
   const [error, setError] = useState("")
   const [result, setResult] = useState("")
+
+  /**
+   * 每次打开都清除上一次的测试结果
+   * @param open 对话框状态
+   */
+  function handleOpenChange(open: boolean) {
+    if (open) {
+      onOpen?.()
+    }
+    setInternalOpen(open)
+    onOpenChange?.(open)
+    setResult("")
+    setError("")
+  }
 
   /**
    * 保留失败时的表单内容
@@ -37,7 +54,7 @@ export function ActionDialog({ trigger, title, description, submit, className, c
         setResult(await onTest(data))
       } else {
         if (await onSubmit(data) !== false) {
-          setOpen(false)
+          handleOpenChange(false)
         }
       }
     } catch (reason) {
@@ -48,18 +65,14 @@ export function ActionDialog({ trigger, title, description, submit, className, c
   }
 
   return (
-    <Dialog open={open} onOpenChange={value => {
-      if (busy) return
-      if (value) {
-        onOpen?.()
+    <Dialog open={controlled ?? internalOpen} onOpenChange={value => {
+      if (!busy) {
+        handleOpenChange(value)
       }
-      setOpen(value)
-      setResult("")
-      setError("")
     }}>
-      <DialogTrigger className={className} aria-label={title}>{trigger}</DialogTrigger>
-      <DialogBackdrop />
-      <DialogContent className="modal">
+      {trigger && <DialogTrigger className={className} aria-label={title}>{trigger}</DialogTrigger>}
+      <DialogBackdrop/>
+      <DialogContent className="modal" finalFocus={finalFocus}>
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
         <form onSubmit={handleSubmit} onInput={() => {

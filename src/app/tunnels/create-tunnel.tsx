@@ -10,13 +10,14 @@ import { TunnelFields } from "./tunnel-fields"
 
 interface Props {
   network: Network // 账户可见的节点
+  onCreated: () => void // 成功后显示账户列表
   onRun: Run // 管理操作
 }
 
 // 平台支持的隧道协议
 const protocols = { tcp: "TCP", udp: "UDP", http: "HTTP", https: "HTTPS", wol: "WOL", etcp: "ETCP", eudp: "EUDP" }
 
-export function CreateTunnel({ network, onRun }: Props) {
+export function CreateTunnel({ network, onRun, onCreated }: Props) {
   const [protocol, setProtocol] = useState("tcp")
   const web = protocol === "http" || protocol === "https"
 
@@ -39,6 +40,7 @@ export function CreateTunnel({ network, onRun }: Props) {
       note: data.get("note") || undefined,
       options: data.get("options") || undefined,
     }, "已创建隧道")
+    onCreated()
   }
 
   return <ActionDialog className="primary" trigger={<><Plus size={16}/>创建隧道</>} title="创建隧道"

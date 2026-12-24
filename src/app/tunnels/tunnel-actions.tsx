@@ -1,7 +1,7 @@
-import { useState } from "react"
-import { Button } from "@ui-sdk/react/button"
+import { useRef, useState } from "react"
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/react/menu"
 import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox"
-import { LockKeyhole } from "lucide-react"
+import { ArrowRightLeft, Ellipsis, LockKeyhole, Pencil, Trash2 } from "lucide-react"
 import type { Network, Run, Tunnel } from "../api"
 import { ActionDialog } from "../action-dialog"
 import { ask } from "../confirm-dialog"
@@ -22,6 +22,9 @@ const locks = [["edit", "编辑"], ["migrate", "迁移"], ["delete", "删除"]] 
 export function TunnelActions({ tunnel, network, busy, onRun, onDelete }: Props) {
   // 定时刷新时仍以打开表单时的值判断哪些字段有改动
   const [initial, setInitial] = useState(tunnel)
+  const [form, setForm] = useState("")
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
   const node = network.nodes[tunnel.node]?.name ?? "#" + tunnel.node
 
   /**
@@ -98,26 +101,47 @@ export function TunnelActions({ tunnel, network, busy, onRun, onDelete }: Props)
     await onRun("tunnel/lock", { id: tunnel.id, ...changes }, "已更新隧道操作锁")
   }
 
-  return <div className="tunnel-actions">
-    {tunnel.locks.edit ? <span className="muted"><LockKeyhole size={12}/>编辑<span className="sr-only">已锁定</span></span> :
-      <ActionDialog className="link" trigger="编辑" title={"编辑隧道 · " + tunnel.name}
-        description={"#" + tunnel.id + "　" + tunnel.type.toUpperCase() + "　" + node + "　" + tunnel.remote}
-        submit="保存" onOpen={() => setInitial(tunnel)} onSubmit={handleEdit}>
-        <TunnelFields protocol={initial.type} initial={initial} />
-      </ActionDialog>}
-    {tunnel.locks.migrate ? <span className="muted"><LockKeyhole size={12}/>迁移<span className="sr-only">已锁定</span></span> :
-      <ActionDialog className="link" trigger="迁移" title={"迁移隧道 · " + tunnel.name}
-        description={"当前节点　" + node + "　·　公网入口可能改变"}
-        submit="迁移到此节点" onSubmit={handleMigrate}>
-        <NodePicker network={network} protocol={tunnel.type} current={tunnel.node} />
-      </ActionDialog>}
-    <ActionDialog className="link" trigger="操作锁" title={"操作锁 · " + tunnel.name}
-      description="勾选要锁定的操作，取消勾选可解锁" submit="保存" onOpen={() => setInitial(tunnel)} onSubmit={handleLock}>
+  /**
+   * 等菜单将焦点还给触发按钮，再打开选中的操作
+   * @param value 菜单操作
+   */
+  function handleAction(value: string) {
+    requestAnimationFrame(() => {
+      if (value === "delete") {
+        void onDelete(tunnel)
+      } else {
+        setInitial(tunnel)
+        setForm(value)
+        setOpen(true)
+      }
+    })
+  }
+
+  const dialog = { open, onOpenChange: setOpen, finalFocus: () => trigger.current }
+  return <>
+    <Menu onAction={handleAction}>
+      <MenuTrigger ref={trigger} className="icon-button" disabled={busy} aria-label={tunnel.name + " 更多操作"} title="更多操作"><Ellipsis size={17}/></MenuTrigger>
+      <MenuContent align="end">
+        <MenuItem value="edit" disabled={tunnel.locks.edit}><Pencil/>编辑隧道{tunnel.locks.edit && <LockKeyhole aria-label="已锁定"/>}</MenuItem>
+        <MenuItem value="migrate" disabled={tunnel.locks.migrate}><ArrowRightLeft/>迁移节点{tunnel.locks.migrate && <LockKeyhole aria-label="已锁定"/>}</MenuItem>
+        <MenuItem value="lock"><LockKeyhole/>操作锁</MenuItem>
+        <MenuSeparator/>
+        <MenuItem value="delete" className="delete" disabled={tunnel.locks.delete}><Trash2/>删除隧道{tunnel.locks.delete && <LockKeyhole aria-label="已锁定"/>}</MenuItem>
+      </MenuContent>
+    </Menu>
+    {form === "edit" && <ActionDialog {...dialog} title={"编辑隧道 · " + tunnel.name}
+      description={"#" + tunnel.id + "　" + tunnel.type.toUpperCase() + "　" + node + "　" + tunnel.remote} submit="保存" onSubmit={handleEdit}>
+      <TunnelFields protocol={initial.type} initial={initial}/>
+    </ActionDialog>}
+    {form === "migrate" && <ActionDialog {...dialog} title={"迁移隧道 · " + tunnel.name}
+      description={"当前节点　" + node + "　·　公网入口可能改变"} submit="迁移到此节点" onSubmit={handleMigrate}>
+      <NodePicker network={network} protocol={tunnel.type} current={tunnel.node}/>
+    </ActionDialog>}
+    {form === "lock" && <ActionDialog {...dialog} title={"操作锁 · " + tunnel.name}
+      description="勾选要锁定的操作，取消勾选可解锁" submit="保存" onSubmit={handleLock}>
       {locks.map(([key, label]) => <label key={key} className="flex items-center gap-2">
-        <Checkbox name={key} defaultChecked={initial.locks[key]}><CheckboxIndicator /></Checkbox>锁定{label}
+        <Checkbox name={key} defaultChecked={initial.locks[key]}><CheckboxIndicator/></Checkbox>锁定{label}
       </label>)}
-    </ActionDialog>
-    {tunnel.locks.delete ? <span className="muted"><LockKeyhole size={12}/>删除<span className="sr-only">已锁定</span></span> :
-      <Button className="link delete" disabled={busy} aria-label={"删除隧道 · " + tunnel.name} onClick={() => onDelete(tunnel)}>删除</Button>}
-  </div>
+    </ActionDialog>}
+  </>
 }

@@ -104,12 +104,12 @@ type ActionResult = true | Pick<Tunnel, "id" | "remote"> | {
 }
 
 /**
- * 隧道页加快本机状态刷新，账户数据独立更新
- * @param tunnels 是否在查看隧道
+ * 概览和隧道页加快本机状态刷新，账户数据独立更新
+ * @param live 是否需要本机实时统计
  */
-export function useManager(tunnels: boolean) {
+export function useManager(live: boolean) {
   const local = useSWR<State, Error>("state", read<State>, {
-    refreshInterval: state => tunnels && state?.pid ? 3000 : 8000,
+    refreshInterval: state => live && state?.pid ? 3000 : 8000,
   })
   const cloud = useSWR<Network, Error>(local.data?.configured ? "network" : null, read<Network>, { refreshInterval: 60000 })
   const action = useSWRMutation<ActionResult, Error, string, Action>("state", (_, { arg }) => read<ActionResult>(arg.path, arg.data))
@@ -191,7 +191,21 @@ export function duration(since: number) {
     return "刚刚启动"
   }
   if (minutes < 60) {
-    return minutes + " 分钟"
+    return "已运行 " + minutes + " 分钟"
   }
-  return Math.floor(minutes / 60) + " 小时 " + minutes % 60 + " 分钟"
+  return "已运行 " + Math.floor(minutes / 60) + " 小时 " + minutes % 60 + " 分钟"
+}
+
+/**
+ * 按二进制单位展示本机累计流量
+ * @param value 启动器统计的字节数
+ */
+export function bytes(value: number) {
+  const units = ["B", "KiB", "MiB", "GiB", "TiB"]
+  let index = 0
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024
+    index++
+  }
+  return value.toFixed(index ? 1 : 0) + " " + units[index]
 }

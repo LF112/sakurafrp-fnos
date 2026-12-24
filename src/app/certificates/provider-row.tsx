@@ -32,7 +32,7 @@ export function ProviderRow({ provider, count, onRun }: Props) {
 
   return (
     <section className="cert">
-      <Globe className="cert-icon" size={21}/>
+      <span className="resource-icon"><Globe size={20}/></span>
       <div className="grow min-w-0">
         <strong>{provider.name}</strong>
         <small>{providerKinds[provider.kind]}　·　{count} 个续期任务</small>

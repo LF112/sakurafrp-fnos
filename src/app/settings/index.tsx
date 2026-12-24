@@ -1,4 +1,6 @@
-import { useState, type SubmitEvent } from "react"
+import { useState, type ReactNode, type SubmitEvent } from "react"
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs"
+import { PageHeader } from "../page-header"
 import { Button } from "@ui-sdk/react/button"
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
 import { Download, UploadCloud } from "lucide-react"
@@ -12,13 +14,15 @@ import { RemoteControl } from "./remote-control"
 
 interface Props {
   state: State // 当前配置
+  refresh: ReactNode // 刷新入口
+  onConnected: () => void // 首次连接后选择账户隧道
   onRun: Run // 管理操作
 }
 
 // 官方启动器支持自动选择和十种手动连接模式
 const strategies = Object.fromEntries(Array.from({ length: 11 }, (_, value) => [value, value ? "模式 " + value : "自动"]))
 
-export function Settings({ state, onRun }: Props) {
+export function Settings({ state, onRun, refresh, onConnected }: Props) {
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false)
   const backup = usePost("backup")
@@ -45,6 +49,9 @@ export function Settings({ state, onRun }: Props) {
         token, level: data.get("level"), tls: data.has("tls"), trafficOpt: Number(data.get("trafficOpt")),
       }, "设置已保存")
       form.reset()
+      if (!state.configured) {
+        onConnected()
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "保存失败")
     } finally {
@@ -79,42 +86,45 @@ export function Settings({ state, onRun }: Props) {
   }
 
   return (
-    <div className="settings">
-      <h2>连接设置</h2>
-      <form className="fields" key={[cfg.frpc_log_level, cfg.frpc_force_tls, cfg.frpc_traffic_opt, state.configured].join("-")} onSubmit={handleSave}>
-        <Secret name="token" label="SakuraFrp 访问密钥" optional={state.configured}/>
-        <small>更换密钥后需重新选择本机自启隧道</small>
-        <Choice label="日志级别" name="level" initial={cfg.frpc_log_level} items={{ error: "错误", warn: "警告", info: "信息", debug: "调试", trace: "跟踪" }}/>
-        <Choice label="连接优化策略" name="trafficOpt" initial={String(cfg.frpc_traffic_opt)} items={strategies}/>
-        <small>建议保持自动，手动模式仅用于排查连接问题</small>
-        <label className="flex items-center justify-between">强制 TLS 加密
-          <Switch name="tls" defaultChecked={cfg.frpc_force_tls}><SwitchThumb/></Switch>
-        </label>
-        {error && <p role="alert" className="alert">{error}</p>}
-        <Button type="submit" className="primary justify-self-start" disabled={saving} data-agent-confirm="修改启动器配置">{saving ? "保存中…" : "保存设置"}</Button>
-      </form>
-      <hr/>
-      <RemoteControl key={state.pid} state={state} onRun={onRun}/>
-      <hr/>
-      <h2>备份与恢复</h2>
-      <p>包含启动器设置、证书、私钥、DNS 凭据和续期任务</p>
-      <div className="actions">
-        {state.configured && <ActionDialog trigger={<><Download size={16}/>备份</>} title="备份配置" submit="下载备份"
-          description="请设置至少 8 个字符的备份密码，并妥善保管" onSubmit={handleBackup}>
-          <Secret name="password" label="备份密码" />
-        </ActionDialog>}
-        <ActionDialog trigger={<><UploadCloud size={16}/>恢复</>} title="恢复配置" submit="确认恢复"
-          description="覆盖现有配置、DNS 服务商、续期任务和同名证书，运行中的启动器会重启" onSubmit={handleRestore}>
-          <Upload name="archive" label="选择备份 (.age)" accept=".age"/>
-          <Secret name="password" label="备份密码"/>
-        </ActionDialog>
-      </div>
-      <hr/>
-      <h2>服务信息</h2>
-      <div className="details">
-        <span>frpc</span><span>{cfg.last_frpc_version || "—"}</span>
-        <span>启动器</span><span>{cfg.version || "3.1.9"}</span>
-      </div>
-    </div>
+    <Tabs defaultValue="connection" className="workspace">
+      <PageHeader title="设置" refresh={refresh}/>
+      <div className="view-bar"><TabsList className="subnav" aria-label="设置分组">
+        <TabsTab value="connection">连接设置</TabsTab>
+        <TabsTab value="remote">远程控制</TabsTab>
+        <TabsTab value="backup">备份与恢复</TabsTab>
+      </TabsList></div>
+      <TabsPanel value="connection"><section className="settings">
+        <h2>账户与连接</h2>
+        <form className="fields" key={[cfg.frpc_log_level, cfg.frpc_force_tls, cfg.frpc_traffic_opt, state.configured].join("-")} onSubmit={handleSave}>
+          <Secret name="token" label="SakuraFrp 访问密钥" optional={state.configured}/>
+          <small>更换密钥后需重新选择本机自启隧道</small>
+          <Choice label="日志级别" name="level" initial={cfg.frpc_log_level} items={{ error: "错误", warn: "警告", info: "信息", debug: "调试", trace: "跟踪" }}/>
+          <Choice label="连接优化策略" name="trafficOpt" initial={String(cfg.frpc_traffic_opt)} items={strategies}/>
+          <small>建议保持自动，手动模式仅用于排查连接问题</small>
+          <label className="flex items-center justify-between">强制 TLS 加密
+            <Switch name="tls" defaultChecked={cfg.frpc_force_tls}><SwitchThumb/></Switch>
+          </label>
+          {error && <p role="alert" className="alert">{error}</p>}
+          <Button type="submit" className="primary justify-self-start" disabled={saving} data-agent-confirm="修改启动器配置">{saving ? "保存中…" : "保存设置"}</Button>
+        </form>
+        <div className="versions"><span>启动器 <b>{cfg.version || "3.1.9"}</b></span><span>frpc <b>{cfg.last_frpc_version || "—"}</b></span></div>
+      </section></TabsPanel>
+      <TabsPanel value="remote"><section className="settings"><RemoteControl key={state.pid} state={state} onRun={onRun}/></section></TabsPanel>
+      <TabsPanel value="backup"><section className="settings">
+        <h2>备份与恢复</h2>
+        <p>包含启动器设置、证书、私钥、DNS 凭据和续期任务</p>
+        <div className="actions">
+          {state.configured && <ActionDialog trigger={<><Download size={16}/>备份</>} title="备份配置" submit="下载备份"
+            description="请设置至少 8 个字符的备份密码，并妥善保管" onSubmit={handleBackup}>
+            <Secret name="password" label="备份密码" />
+          </ActionDialog>}
+          <ActionDialog trigger={<><UploadCloud size={16}/>恢复</>} title="恢复配置" submit="确认恢复"
+            description="覆盖现有配置、DNS 服务商、续期任务和同名证书，运行中的启动器会重启" onSubmit={handleRestore}>
+            <Upload name="archive" label="选择备份 (.age)" accept=".age"/>
+            <Secret name="password" label="备份密码"/>
+          </ActionDialog>
+        </div>
+      </section></TabsPanel>
+    </Tabs>
   )
 }

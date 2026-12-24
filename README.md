@@ -24,7 +24,7 @@
 ## 特性
 
 - 📦 原生 FPK，内置 SakuraFrp 官方 Linux 启动器和 frpc，无需 Docker
-- 🚇 选择本机自启的隧道，编辑转发配置或迁移节点
+- 🚇 创建、编辑、迁移和删除云端隧道，管理操作锁与本机自启
 - 📊 按名称、编号或域名搜索节点，查看带宽、负载和在线状态
 - 🔐 导入 HTTPS 证书，或通过 DNS 验证申请 Let's Encrypt 证书并自动续期
 - 🗄️ 使用 age 加密备份启动器配置、证书、DNS 凭据和续期任务
@@ -34,7 +34,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./snapshots/tunnels-dark.png">
-  <img src="./snapshots/tunnels-light.png" width="100%" alt="隧道管理界面，显示启动器状态、转发地址和本机自启开关">
+  <img src="./snapshots/tunnels-light.png" width="100%" alt="隧道管理界面，显示创建入口、本机自启开关和各隧道的操作锁">
 </picture>
 
 示例账户有 3 条隧道在线，其中 `fnos` 和 `photos` 已开启本机自启。
@@ -82,10 +82,11 @@ appcenter-cli list
 
 ## 快速上手
 
-1. 登录 [SakuraFrp 管理面板](https://www.natfrp.com/user/)，复制访问密钥。如果还没有隧道，请先在[隧道列表](https://www.natfrp.com/tunnel/)创建一条。远程访问飞牛桌面时，可参考[官方指南中的端口设置](https://doc.natfrp.com/app/fnos.html#create-tunnel)。
+1. 登录 [SakuraFrp 管理面板](https://www.natfrp.com/user/)，复制访问密钥。
 2. 从飞牛桌面打开 **SakuraFrp**，点击「前往设置」，填入访问密钥并点击「保存设置」。
-3. 回到「隧道」，为需要在这台 NAS 上运行的隧道打开「本机自启」，然后点击「启动」。
-4. 等待启动器显示「运行中」，通过隧道的公网地址访问本地服务。连接失败时，在「日志」查看启动器输出，在「节点」检查节点状态。
+3. 回到「隧道」，选择已有隧道，或点击「创建隧道」填写名称、协议、节点和转发信息。远程访问飞牛桌面时，可参考[官方指南中的端口设置](https://doc.natfrp.com/app/fnos.html#create-tunnel)。
+4. 为需要在这台 NAS 上运行的隧道打开「本机自启」。如果启动器已停止，点击「启动」。
+5. 等待启动器显示「运行中」，通过隧道的公网地址访问本地服务。连接失败时，在「日志」查看启动器输出，在「节点」检查节点状态。
 
 「在线」包含其他设备运行的隧道。「本机自启」只影响这台 NAS，关闭后仍会保留云端隧道。更换访问密钥后，需要重新选择自启隧道。
 
@@ -97,15 +98,42 @@ appcenter-cli list
 ## 使用指南
 
 <details>
+<summary><b>创建隧道</b></summary>
+
+在「隧道」点击「创建隧道」。选好协议后，按名称、编号或域名搜索节点。切换协议后需要重新选择节点。公开游戏服务器请使用 SakuraFrp 指定的专用节点。
+
+| 协议 | 创建时填写 |
+| --- | --- |
+| TCP、UDP | 本地地址和端口，公网端口留空时由平台分配 |
+| HTTP、HTTPS | 本地地址和端口，最多 3 个绑定域名，用英文逗号分隔。还需按[官方指南](https://doc.natfrp.com/app/http.html)配置域名解析 |
+| ETCP、EUDP | 本地地址和端口，使用[端口导出](https://doc.natfrp.com/frpc/export-port.html) |
+| WOL | 无需填写本地转发地址或端口 |
+
+创建成功后，隧道会出现在账户列表中。需要在这台 NAS 上运行时，再打开「本机自启」。
+
+</details>
+
+<details>
 <summary><b>编辑隧道与迁移节点</b></summary>
 
-点击「编辑」可修改云端备注、本地地址、端口和额外参数。WOL 隧道没有本地转发地址。名称、协议、公网端口或域名由 SakuraFrp 平台管理。
+点击「编辑」可修改云端备注、本地地址、端口和额外参数。WOL 隧道没有本地转发地址。编辑时无法更改名称、协议、公网端口或域名。
 
 「额外参数」每行填写一项，例如 `bandwidth_limit = 2MB`。删除一行会移除该参数。密码、TOTP 种子、自定义请求头等隐藏参数会保留在服务端。可用参数见 [frpc 参数手册](https://doc.natfrp.com/frpc/manual.html)。
 
 保存时只提交有改动的字段，不会重启整个启动器。在线隧道的转发配置如未生效，请重连该隧道。
 
-点击「迁移」选择目标节点。**迁移可能改变公网入口**，请提前准备备用连接，完成后核对新的公网地址。SakuraFrp 会校验节点和协议是否可用。操作被锁定时，请先在平台解除锁定。
+点击「迁移」选择目标节点。**迁移可能改变公网入口**，请提前准备备用连接，完成后核对新的公网地址。SakuraFrp 会校验节点和协议是否可用。
+
+</details>
+
+<details>
+<summary><b>管理操作锁与删除隧道</b></summary>
+
+点击「操作锁」可分别锁定编辑、迁移或删除。取消对应勾选并保存即可解锁。锁定状态在账户内生效。
+
+如果只想让这台 NAS 停止运行某条隧道，关闭「本机自启」即可。点击「删除」并确认「永久删除」会从账户移除隧道，影响所有设备。删除已加入本机自启的隧道还会更新自启列表，并重启运行中的启动器。
+
+如果删除后提示节点未能断开现有连接，请检查仍在运行该隧道的客户端。
 
 </details>
 
@@ -180,9 +208,11 @@ bun run pack
 | --- | --- |
 | [fpk/](./fpk/) | 应用清单、权限、生命周期脚本和桌面入口 |
 | [server/](./server/) | Go 管理服务、进程托管、SakuraFrp API、证书和备份 |
-| [src/](./src/) | React 19、Rsbuild、Tailwind CSS、ui-sdk 和飞牛微应用 SDK |
+| [src/](./src/) | React 19、SWR、Rsbuild、Tailwind CSS、ui-sdk 和飞牛微应用 SDK |
 
 飞牛统一网关将 `/app/sakurafrp` 转发至应用的 Unix Socket `app.sock`。管理器仅接受飞牛管理员请求，并以独立应用用户运行启动器和 frpc。
+
+前端通过 SWR 管理请求与缓存。页面可见时每 8 秒刷新本机状态，配置访问密钥后每 60 秒同步账户隧道和节点。管理操作完成后会主动刷新相关数据。
 
 飞牛 Web 桌面通过 `getPlatformConfig()` 初始化主题并订阅 `os/theme`。移动端 WebView 读取初始主题，独立浏览器跟随系统配色。
 

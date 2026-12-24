@@ -10,6 +10,8 @@ require (
 	github.com/go-acme/lego/v4 v4.35.2
 	github.com/go-acme/tencentclouddnspod v1.3.24
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.83
+	google.golang.org/grpc v1.80.0
+	google.golang.org/protobuf v1.36.11
 )
 
 require (
@@ -33,5 +35,6 @@ require (
 	golang.org/x/sys v0.47.0 // indirect
 	golang.org/x/text v0.41.0 // indirect
 	golang.org/x/tools v0.49.0 // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20260401024825-9d38bb4040a9 // indirect
 	gopkg.in/ini.v1 v1.67.1 // indirect
 )

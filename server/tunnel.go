@@ -324,9 +324,15 @@ func (m *manager) handleDeleteTunnel(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "平台未确认删除，请刷新隧道列表", 400)
 		return
 	}
-	if slices.Contains(cfg.Tunnels, t.ID) {
-		if err = m.setAutoStart(t.ID, false); err != nil {
-			warnings = append(warnings, "更新本机自启或重启启动器失败："+err.Error())
+	local := slices.Contains(cfg.Tunnels, t.ID)
+	if m.child != nil {
+		if current := m.child.tunnels[int32(t.ID)]; current != nil {
+			local = current.Enabled
+		}
+	}
+	if local {
+		if err = m.setAutoStart(r.Context(), t.ID, false); err != nil {
+			warnings = append(warnings, "移出本机自启失败："+err.Error())
 		}
 	}
 	respond(w, map[string]string{"warning": strings.Join(warnings, "，")}, nil)

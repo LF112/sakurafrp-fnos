@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,9 +15,13 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 type launcher struct {
+	control
 	cmd   *exec.Cmd
 	done  chan struct{}
 	since time.Time
@@ -64,18 +69,32 @@ func (m *manager) start() error {
 		return err
 	}
 	bin := filepath.Join(m.target, "server")
+	// 控制接口只监听应用私有目录，不需要启用官方 Web UI
+	socket := filepath.Join(wd, "control.sock")
+	conn, err := grpc.NewClient("unix://"+socket, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return err
+	}
 	cmd := exec.Command(filepath.Join(bin, "natfrp-service"), "--daemon")
-	cmd.Env = append(os.Environ(), "NATFRP_SERVICE_WD="+wd, "NATFRP_FRPC_PATH="+filepath.Join(bin, "frpc"))
+	cmd.Env = append(os.Environ(), "NATFRP_SERVICE_WD="+wd, "NATFRP_SERVICE_SOCK="+socket, "NATFRP_FRPC_PATH="+filepath.Join(bin, "frpc"))
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
+		conn.Close()
 		return err
 	}
-	child := &launcher{cmd, make(chan struct{}), time.Now()}
+	child := &launcher{
+		control: control{conn: conn, stats: make(map[int32]*traffic)},
+		cmd:     cmd, done: make(chan struct{}), since: time.Now(),
+	}
 	m.child = child
 	m.failure = ""
+	ctx, cancel := context.WithCancel(context.Background())
+	m.watch(ctx, &child.control)
 	go func() {
 		err := cmd.Wait()
+		cancel()
+		conn.Close()
 		close(child.done)
 		m.Lock()
 		defer m.Unlock()
@@ -178,12 +197,17 @@ func (m *manager) handleState(w http.ResponseWriter, r *http.Request) {
 	cfg.Token = ""
 	var pid int
 	var since int64
+	var local map[int32]*localTunnel
+	var stats map[int32]*traffic
 	if m.child != nil {
 		pid = m.child.cmd.Process.Pid
 		since = m.child.since.Unix()
+		local = m.child.tunnels
+		stats = m.child.stats
 	}
 	respond(w, map[string]interface{}{
 		"pid": pid, "since": since, "failure": m.failure, "configured": token != "", "settings": cfg,
+		"local": local, "traffic": stats,
 		"logs": recentLogs(token), "certificates": certs, "providers": m.providerList(),
 	}, nil)
 }

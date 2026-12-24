@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -12,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 type tunnel struct {
@@ -121,7 +124,7 @@ func (m *manager) handleNetwork(w http.ResponseWriter, r *http.Request) {
 	respond(w, map[string]interface{}{"tunnels": tunnels, "nodes": nodes, "stats": stats, "warnings": warnings}, nil)
 }
 
-// 只改变本机自启清单，不删除云端隧道
+// 启动器运行时直接启停单条隧道，停止时编辑下次自启清单
 func (m *manager) handleTunnel(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		ID      int
@@ -130,17 +133,28 @@ func (m *manager) handleTunnel(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	if body.ID <= 0 {
+	if body.ID <= 0 || body.ID > math.MaxInt32 {
 		http.Error(w, "隧道 ID 无效", 400)
 		return
 	}
 	m.Lock()
 	defer m.Unlock()
-	respond(w, true, m.setAutoStart(body.ID, body.Enabled))
+	respond(w, true, m.setAutoStart(r.Context(), body.ID, body.Enabled))
 }
 
-// 调用方持有管理锁，启动器退出后再修改自启清单
-func (m *manager) setAutoStart(id int, enabled bool) error {
+// 启动器会把启用的隧道写回自启清单，不在运行时直接修改配置文件
+func (m *manager) setAutoStart(ctx context.Context, id int, enabled bool) error {
+	if m.child != nil {
+		// 新建的云端隧道可能还不在启动器的缓存中
+		if m.child.tunnels[int32(id)] == nil && enabled {
+			if err := m.invoke(ctx, "ReloadTunnels", &emptypb.Empty{}); err != nil {
+				return err
+			}
+		}
+		return m.invoke(ctx, "UpdateTunnel", &tunnelUpdate{
+			Action: updateTunnel, Tunnel: &localTunnel{ID: int32(id), Enabled: enabled},
+		})
+	}
 	return m.updateConfig(func(raw map[string]json.RawMessage) error {
 		var ids []int
 		if data, ok := raw["auto_start_tunnels"]; ok {

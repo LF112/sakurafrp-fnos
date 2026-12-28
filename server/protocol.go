@@ -6,6 +6,10 @@ const (
 	updateTunnel = 2
 	deleteTunnel = 3
 	clearTunnels = 4
+
+	tunnelIdle    = 0
+	tunnelRunning = 2
+	tunnelCrashed = 4
 )
 
 type tunnelUpdate struct {

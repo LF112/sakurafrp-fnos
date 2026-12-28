@@ -67,6 +67,7 @@ func main() {
 	mux.HandleFunc("POST "+prefix+"/api/remote/permissions", m.handlePermissions)
 	mux.HandleFunc("POST "+prefix+"/api/password", m.handlePassword)
 	mux.HandleFunc("POST "+prefix+"/api/tunnel", m.handleTunnel)
+	mux.HandleFunc("POST "+prefix+"/api/tunnel/restart", m.handleRestartTunnel)
 	mux.HandleFunc("POST "+prefix+"/api/tunnel/reload", m.handleReload)
 	mux.HandleFunc("POST "+prefix+"/api/tunnel/create", m.handleCreateTunnel)
 	mux.HandleFunc("POST "+prefix+"/api/tunnel/edit", m.handleEditTunnel)

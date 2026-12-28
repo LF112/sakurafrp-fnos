@@ -7,6 +7,7 @@ import { Field, FieldLabel } from "@ui-sdk/react/field"
 import { Input } from "@ui-sdk/react/input"
 import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox"
 import { Folder, Globe, ShieldCheck, Plus, Upload as UploadIcon } from "lucide-react"
+import { name } from "../../../package.json"
 import type { Certificate, Provider, Run, Tunnel } from "../api"
 import { ActionDialog } from "../action-dialog"
 import { Choice } from "../choice"
@@ -116,7 +117,7 @@ export function Certificates({ certificates, providers, tunnels, refresh, onRun 
             <CollapsiblePanel>{builtInRows}</CollapsiblePanel>
           </Collapsible>}
         </div>
-        <p className="path"><Folder size={15}/> /var/apps/sakurafrp/etc/FrpcWorkingDirectory</p>
+        <p className="path"><Folder size={15}/> /var/apps/{name}/etc/FrpcWorkingDirectory</p>
       </TabsPanel>
     </Tabs>
   )

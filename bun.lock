@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "sakurafrp-fnos",
+      "name": "dev.futi.sakurafrp",
       "dependencies": {
         "@trimjs/web-app": "^0.7.0",
         "@ui-sdk/core": "^0.1.0-beta.26",

@@ -12,6 +12,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.package.outputs.version }}
+      file: ${{ steps.package.outputs.file }}
       signed: ${{ steps.sign.outputs.signed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,13 +39,17 @@ jobs:
       - name: 构建 x86_64 安装包
         id: package
         run: |
+          appname=$(awk '$1 == "appname" {print $3}' fpk/manifest)
           version=$(awk '$1 == "version" {print $3}' fpk/manifest)
+          test "$appname" = "$(jq -r .name package.json)"
           test "$version" = "$(jq -r .version package.json)"
+          echo "file=$appname.fpk" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           bun run pack
       - name: 检查签名材料并生成校验文件
         id: sign
         env:
+          FPK: ${{ steps.package.outputs.file }}
           FNPACK_CERT: ${{ secrets.FNPACK_CERT }}
           FNPACK_KEY: ${{ secrets.FNPACK_KEY }}
         run: |
@@ -58,13 +63,13 @@ jobs:
             fnpack build --directory .build/fpk --cert "$signing/developer.crt" --key "$signing/developer.key"
             echo "signed=true" >> "$GITHUB_OUTPUT"
           fi
-          sha256sum sakurafrp.fpk > sakurafrp.fpk.sha256
+          sha256sum "$FPK" > "$FPK.sha256"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fpk
           path: |
-            sakurafrp.fpk
-            sakurafrp.fpk.sha256
+            ${{ steps.package.outputs.file }}
+            ${{ steps.package.outputs.file }}.sha256
           if-no-files-found: error
           overwrite: true
           retention-days: 1
@@ -83,9 +88,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.build.outputs.version }}
+          FPK: ${{ needs.build.outputs.file }}
           SIGNED: ${{ needs.build.outputs.signed }}
         run: |
-          sha256sum -c sakurafrp.fpk.sha256
+          sha256sum -c "$FPK.sha256"
           tag="v${VERSION}-main.${GITHUB_RUN_NUMBER}"
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "已发布 ${tag}，跳过重复发布"
@@ -97,7 +103,7 @@ jobs:
             flags+=(--prerelease)
             notes="未签名调试包，仅供测试。$notes"
           fi
-          gh release create "$tag" sakurafrp.fpk sakurafrp.fpk.sha256 \
+          gh release create "$tag" "$FPK" "$FPK.sha256" \
             --target "$GITHUB_SHA" \
             --title "SakuraFrp $VERSION · main #$GITHUB_RUN_NUMBER" \
             --notes "$notes" "${flags[@]}"

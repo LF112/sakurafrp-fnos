@@ -1,4 +1,4 @@
-appname               = sakurafrp
+appname               = dev.futi.sakurafrp
 version               = 1.6.0
 display_name          = SakuraFrp
 desc                  = 管理 SakuraFrp 隧道、节点与 HTTPS 证书，支持 ACME 自动续期及加密备份
@@ -9,7 +9,7 @@ maintainer_url        = https://github.com/LF112/sakurafrp-fnos
 distributor           = LF112
 os_min_version        = 1.2.0401
 desktop_uidir         = ui
-desktop_applaunchname = sakurafrp.main
+desktop_applaunchname = dev.futi.sakurafrp.main
 micro_app             = true
 changelog             = 新增账户用量、隧道星标与批量创建、访问控制、节点筛选和日志下载，支持配置远程操作权限、检查官方版本及自定义浏览器偏好
 ctl_stop              = true

@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const prefix = "/app/sakurafrp"
+const prefix = "/app/dev.futi.sakurafrp"
 const certDir = "FrpcWorkingDirectory"
 
 type manager struct {

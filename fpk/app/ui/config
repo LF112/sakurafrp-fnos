@@ -1,13 +1,13 @@
 {
   ".url": {
-    "sakurafrp.main": {
+    "dev.futi.sakurafrp.main": {
       "title": "SakuraFrp",
       "icon": "images/icon_{0}.png",
       "type": "iframe",
       "protocol": "",
-      "gatewayPrefix": "/app/sakurafrp",
+      "gatewayPrefix": "/app/dev.futi.sakurafrp",
       "gatewaySocket": "app.sock",
-      "url": "/app/sakurafrp",
+      "url": "/app/dev.futi.sakurafrp",
       "allUsers": false
     }
   }

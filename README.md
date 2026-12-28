@@ -24,7 +24,7 @@
 ## 特性
 
 - 📦 原生 FPK，内置 SakuraFrp 官方 Linux 启动器和 frpc，无需 Docker
-- 🎛️ 查看账户用量和本机流量，星标常用隧道，单独启停并复制公网地址
+- 🎛️ 查看账户用量和本机流量，星标常用隧道，单独启停或重启隧道，复制公网地址
 - 🚇 批量创建 TCP 和 UDP 隧道，管理自启、访问控制、自动 HTTPS、节点迁移和操作锁
 - 📊 按地区、线路、状态和协议能力筛选节点，优先查看低负载节点
 - 📜 从隧道进入日志，按关键字和级别筛选，暂停查看或下载结果
@@ -82,12 +82,21 @@
 
 适用于运行 **fnOS 1.2.0401 及以上版本** 的 **x86_64** 设备。请使用飞牛管理员账号安装和打开应用。
 
-1. 从 [GitHub Releases](https://github.com/LF112/sakurafrp-fnos/releases) 下载同一版本的 `sakurafrp.fpk` 和 `sakurafrp.fpk.sha256`。若暂无发布包，可[从源码构建](#build)后跳到第 3 步。
-2. 将两个文件放在同一目录，运行 `sha256sum -c sakurafrp.fpk.sha256`，确认校验通过。
-3. 打开飞牛「应用中心」→「手动安装」，选择 `sakurafrp.fpk`，安装完成后启动应用。
+1. 从 [GitHub Releases](https://github.com/LF112/sakurafrp-fnos/releases) 下载同一版本的 `dev.futi.sakurafrp.fpk` 和 `dev.futi.sakurafrp.fpk.sha256`。若暂无发布包，可[从源码构建](#build)。
+2. 将两个文件放在同一目录，运行 `sha256sum -c dev.futi.sakurafrp.fpk.sha256`，确认校验通过。
+3. 打开飞牛「应用中心」→「手动安装」，选择 `dev.futi.sakurafrp.fpk`，安装完成后启动应用。
 
 > [!NOTE]
-> 未签名的预发布包和本地构建包仅供调试。升级前，请在「设置」→「备份与恢复」下载加密备份，并准备备用连接。
+> 未签名包仅供调试。升级前，请在「设置」→「备份与恢复」下载加密备份，并准备备用连接。
+
+### 从旧包名迁移
+
+自 1.7.0 起，应用包名改为 `dev.futi.sakurafrp`，显示名仍为 SakuraFrp。飞牛会保留旧应用 `sakurafrp`，两者的配置目录相互独立。
+
+1. 在旧版下载 `.age` 加密备份，保管好备份密码。备份不含日志和供管理员查看的远程控制密码明文副本。
+2. 通过局域网或备用连接操作。在应用中心停止旧应用，再安装并打开新版，避免两个启动器同时连接同一批隧道。
+3. 在新版「设置」→「备份与恢复」恢复备份，到「概览」启动启动器，检查自启清单、隧道连通性和证书。
+4. 确认新版工作正常后，再按包名核对并卸载旧版。需要重新启用密码查看时，在「远程控制设置」输入密码并勾选「保存密码供管理员查看」。
 
 <details>
 <summary>使用 appcenter-cli 安装和检查版本</summary>
@@ -95,13 +104,13 @@
 将安装包放到 NAS 上，使用管理员权限在安装包所在目录运行以下命令。
 
 ```sh
-appcenter-cli install-fpk ./sakurafrp.fpk
-appcenter-cli start sakurafrp
-appcenter-cli status sakurafrp
+appcenter-cli install-fpk ./dev.futi.sakurafrp.fpk
+appcenter-cli start dev.futi.sakurafrp
+appcenter-cli status dev.futi.sakurafrp
 appcenter-cli list
 ```
 
-以上命令适用于首次安装。**升级时请保留原应用**，在飞牛「应用中心」→「手动安装」选择新版 FPK，按提示更新。若 `install-fpk` 提示 `Application [sakurafrp] is installed.`，应用可能仍是旧版。
+以上命令适用于首次安装。**同包名升级时请保留原应用**，在飞牛「应用中心」→「手动安装」选择新版 FPK，按提示更新。若 `install-fpk` 提示 `Application [dev.futi.sakurafrp] is installed.`，应用可能仍是旧版。
 
 更新后用 `appcenter-cli list` 核对版本和运行状态，再到「概览」确认原有隧道已恢复转发。更多命令见 [appcenter-cli 文档](https://developer.fnnas.com/docs/cli/appcentercli/)。
 
@@ -135,7 +144,9 @@ appcenter-cli list
 
 点击名称旁的星标，在「排序」中开启「星标置顶」，或在「筛选」中选择「仅看星标」。列表可按运行状态、名称、编号、节点或类型排序，还能按协议和运行状态筛选。
 
-点击某一行的「启动」或「停止」会同步更新该隧道的本机自启，不会重启其他隧道。「概览」里的「重启启动器」和「停止启动器」会影响所有本机隧道。在其他设备上修改账户隧道后，点击「同步隧道」可让本机重新读取列表。
+点击某一行的「启动」或「停止」会同步更新该隧道的本机自启。在其他设备上修改账户隧道后，点击「同步隧道」可让本机重新读取列表。
+
+已启用且处于「运行中」或「启动失败」的隧道可单独「重启」。确认名称和编号后，管理器会等待该隧道停止再启动。经过这条隧道的连接会短暂中断，其他隧道不受影响。若启动失败，请检查日志和本机自启设置。「概览」里的「重启启动器」和「停止启动器」会影响所有本机隧道。
 
 运行中的隧道会显示当前连接数和累计上传、下载量。统计来自本机 frpc，关闭统计或还未收到数据时显示「暂无统计」。
 
@@ -228,7 +239,7 @@ appcenter-cli list
 
 「额外参数」与上方选项同步，每行一项，例如 `bandwidth_limit = 2MB`。删除一行会移除该参数。原有的 TOTP 种子、自定义请求头等隐藏参数由服务端保留。参数含义见 [frpc 参数手册](https://doc.natfrp.com/frpc/manual.html)。
 
-保存时只提交有改动的字段，不会重启整个启动器。在线隧道的转发配置如未生效，请重连该隧道。
+保存时只提交有改动的字段，不会重启整个启动器。在线隧道的转发配置如未生效，可在「本机控制」重启该隧道。
 
 在「更多操作」中选择「迁移节点」，再选择目标节点。**迁移可能改变公网入口**，请提前准备备用连接，完成后核对新的公网地址。SakuraFrp 会校验节点和协议是否可用。
 
@@ -273,9 +284,9 @@ appcenter-cli list
 
 在「证书」→「本地证书」点击「导入」，上传 PEM 证书链和匹配的私钥。
 
-也可以将文件放在 `/var/apps/sakurafrp/etc/FrpcWorkingDirectory/`。例如，访问域名为 `nas.example.com` 时，将证书链和私钥分别命名为 `nas.example.com.crt` 和 `nas.example.com.key`。
+也可以将文件放在 `/var/apps/dev.futi.sakurafrp/etc/FrpcWorkingDirectory/`。例如，访问域名为 `nas.example.com` 时，将证书链和私钥分别命名为 `nas.example.com.crt` 和 `nas.example.com.key`。
 
-通配符证书也按具体访问域名命名。确保应用用户 `sakurafrp` 能读取两个文件，建议仅允许属主读写私钥。刷新列表即可检查证书配对、域名和有效期。手动导入或迁移的证书不会自动创建续期任务。
+通配符证书也按具体访问域名命名。确保应用用户 `dev.futi.sakurafrp` 能读取两个文件，建议仅允许属主读写私钥。刷新列表即可检查证书配对、域名和有效期。手动导入或迁移的证书不会自动创建续期任务。
 
 点击「应用」让启动器重新加载证书。绑定 TCP 或 HTTPS 隧道会更新云端的 `auto_https`，私钥保留在 NAS 上。选择「仅本地，不修改云端」可保留原有云端设置。
 
@@ -307,7 +318,14 @@ go vet ./server
 bun run pack
 ```
 
-[打包脚本](./scripts/package.sh)会检查 TypeScript 类型、构建前端、交叉编译 Linux amd64 后端，并下载和校验官方启动器 3.1.9 及配套 frpc。完成后，仓库根目录会生成未签名的 `sakurafrp.fpk`。
+[打包脚本](./scripts/package.sh)会检查 TypeScript 类型、构建前端、交叉编译 Linux amd64 后端，并下载和校验官方启动器 3.1.9 及配套 frpc。仓库根目录会生成 `dev.futi.sakurafrp.fpk` 和 `dev.futi.sakurafrp.fpk.sha256`。
+
+直接运行 `bun run pack` 生成未签名调试包。签名构建时，将飞牛开发者证书和配套私钥保存在仓库外，传入两个文件的路径。
+
+```sh
+bun run pack --cert /path/to/developer.crt --key /path/to/developer.key
+shasum -a 256 -c dev.futi.sakurafrp.fpk.sha256
+```
 
 <details>
 <summary>项目结构与自动发布</summary>
@@ -318,7 +336,7 @@ bun run pack
 | [server/](./server/) | Go 管理服务、进程托管、SakuraFrp API、证书和备份 |
 | [src/](./src/) | React 19、SWR、Rsbuild、Tailwind CSS、ui-sdk 和飞牛微应用 SDK |
 
-飞牛统一网关将 `/app/sakurafrp` 转发至应用的 Unix Socket `app.sock`。管理器仅接受飞牛管理员请求，并以独立应用用户运行启动器和 frpc。
+飞牛统一网关将 `/app/dev-futi-sakurafrp` 转发至应用的 Unix Socket `app.sock`。公开路径使用连字符，安装目录仍保留包名中的点号。管理器仅接受飞牛管理员请求，并以独立应用用户运行启动器和 frpc。
 
 管理器通过私有 Unix Socket 订阅启动器的隧道与流量数据，无需开启官方 Web UI。前端通过 SWR 管理请求与缓存。页面可见且启动器运行时，概览、隧道和日志页每 3 秒刷新本机状态，其他页面每 8 秒刷新。配置访问密钥后每 60 秒同步账户用量、隧道和节点。管理操作完成后会主动刷新相关数据。
 

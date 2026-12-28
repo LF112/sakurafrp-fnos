@@ -28,4 +28,10 @@ for (const width of [64,256]) {
     await Bun.write(".build/fpk/" + (width === 64 ? "ICON.PNG" : "ICON_256.PNG"), icon)
     await Bun.write(`.build/fpk/app/ui/images/icon_${width}.png`, icon)
 }'
-fnpack build --directory "$stage" --nosign
+# 本地默认调试打包，签名时将证书和私钥路径直接传给 fnpack
+if [[ $# -eq 0 ]]; then
+    set -- --nosign
+fi
+fnpack build --directory "$stage" "$@"
+file="$(awk '$1 == "appname" {print $3}' "$stage/manifest").fpk"
+shasum -a 256 "$file" > "$file.sha256"

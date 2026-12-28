@@ -54,16 +54,20 @@ jobs:
           FNPACK_KEY: ${{ secrets.FNPACK_KEY }}
         run: |
           if [[ -n "$FNPACK_CERT" || -n "$FNPACK_KEY" ]]; then
+            : "${FNPACK_CERT:?缺少开发者证书}" "${FNPACK_KEY:?缺少签名私钥}"
             umask 077
             signing=$(mktemp -d)
             trap 'rm -rf "$signing"' EXIT
             printf '%s\n' "$FNPACK_CERT" > "$signing/developer.crt"
             printf '%s\n' "$FNPACK_KEY" > "$signing/developer.key"
             unset FNPACK_CERT FNPACK_KEY
+            rm "$FPK"
             fnpack build --directory .build/fpk --cert "$signing/developer.crt" --key "$signing/developer.key"
+            tar -tzf "$FPK" META-INF/signature.json META-INF/checksums.json META-INF/developer.crt
+            sha256sum "$FPK" > "$FPK.sha256"
             echo "signed=true" >> "$GITHUB_OUTPUT"
           fi
-          sha256sum "$FPK" > "$FPK.sha256"
+          sha256sum -c "$FPK.sha256"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fpk

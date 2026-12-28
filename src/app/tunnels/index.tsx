@@ -213,7 +213,10 @@ export function Tunnels({ state, network, networkFailed, busy, view, onViewChang
       </TabsPanel>
       <TabsPanel value="account">
         {network && tunnels.length ? <>
-          <p className="summary">{tunnels.length} 条隧道<span>{tunnels.filter(t => t.online).length} 条在线</span><span>{tunnels.filter(t => enabled(t.id)).length} 条本机自启</span></p>
+          <p className="summary">{tunnels.length} 条隧道<span>{tunnels.filter(t => t.online).length} 条在线</span>
+            {!state.pid && !selected.length ? <span>开启「本机自启」后，前往概览启动</span> :
+              <span>{tunnels.filter(t => enabled(t.id)).length} 条本机自启</span>}
+          </p>
           <ul className="resources" aria-label="账户隧道">{tunnels.map(t => <li key={t.id} className="resource">
             <div className="resource-head">
               <TunnelIdentity tunnel={t} canStar/>

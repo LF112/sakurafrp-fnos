@@ -96,7 +96,8 @@ export function Settings({ state, onRun, refresh, onConnected }: Props) {
         <h2>账户与连接</h2>
         <form className="fields" key={[cfg.frpc_log_level, cfg.frpc_force_tls, cfg.frpc_traffic_opt, cfg.bypassProxy, cfg.autoUpdate, state.configured].join("-")} onSubmit={handleSave}>
           <Secret name="token" label="SakuraFrp 访问密钥" optional={state.configured}/>
-          <small>更换密钥后需重新选择本机自启隧道</small>
+          {state.configured ? <small>更换密钥后需重新选择本机自启隧道</small> :
+            <small>从 <a href="https://www.natfrp.com/user/" target="_blank" rel="noreferrer">SakuraFrp 官方面板</a> 复制访问密钥，保存后选择隧道</small>}
           <Choice label="日志级别" name="level" initial={cfg.frpc_log_level} items={{ error: "错误", warn: "警告", info: "信息", debug: "调试", trace: "跟踪" }}/>
           <Choice label="连接优化策略" name="trafficOpt" initial={String(cfg.frpc_traffic_opt)} items={strategies}/>
           <small>建议保持自动，手动模式仅用于排查连接问题</small>

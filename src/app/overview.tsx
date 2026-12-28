@@ -116,11 +116,11 @@ export function Overview({ state, network, busy, refresh, onRun, onSettings, onL
         <Button className="link" onClick={onLogs}><ScrollText size={15}/>查看日志</Button>
       </div>
     </> : <section className="connect-guide">
-      <h2>连接到 SakuraFrp</h2>
+      <h2>首次使用</h2>
       <ol>
-        <li><KeyRound/>在设置中保存 SakuraFrp 访问密钥</li>
-        <li><Cable/>选择或创建账户隧道，开启本机自启</li>
-        <li><Route/>启动启动器，通过公网入口访问本地服务</li>
+        <li><KeyRound/><span>从 <a href="https://www.natfrp.com/user/" target="_blank" rel="noreferrer">官方面板</a> 复制访问密钥，在设置中保存</span></li>
+        <li><Cable/>选择或创建账户隧道，开启「本机自启」</li>
+        <li><Route/>在「概览」启动后，复制公网地址访问服务</li>
       </ol>
     </section>}
   </>

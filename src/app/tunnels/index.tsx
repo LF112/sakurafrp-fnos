@@ -130,6 +130,24 @@ export function Tunnels({ state, network, networkFailed, busy, view, onViewChang
     }
   }
 
+  /**
+   * 由本机管理器完成停启，页面断开后仍能继续
+   * @param tunnel 要重启的本机隧道
+   */
+  async function handleRestart(tunnel: LocalTunnel) {
+    if (!await ask({
+      title: "重启本机隧道「" + tunnel.name + "」#" + tunnel.id + "？",
+      description: "通过此隧道的连接将短暂中断，其他隧道不受影响",
+      action: "确认重启",
+    })) return
+    setError("")
+    try {
+      await onRun("tunnel/restart", { id: tunnel.id }, "已请求重启 · #" + tunnel.id)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "隧道重启失败")
+    }
+  }
+
   // 让启动器重新读取账户隧道，保留当前进程
   async function handleReload() {
     setError("")
@@ -190,7 +208,8 @@ export function Tunnels({ state, network, networkFailed, busy, view, onViewChang
         <Button className="link" onClick={handleReset}>清除筛选</Button>
       </div>}
       <TabsPanel value="local">
-        <LocalTunnels state={state} tunnels={local.filter(matches).sort(compare)} nodes={nodes} busy={busy} onToggle={handleToggle} onOverview={onOverview} onLogs={onLogs}/>
+        <LocalTunnels state={state} tunnels={local.filter(matches).sort(compare)} nodes={nodes} busy={busy}
+          onToggle={handleToggle} onRestart={handleRestart} onOverview={onOverview} onLogs={onLogs}/>
       </TabsPanel>
       <TabsPanel value="account">
         {network && tunnels.length ? <>

@@ -1,6 +1,6 @@
 import { useRef, type MouseEvent } from "react"
 import { Button } from "@ui-sdk/react/button"
-import { ArrowDown, Route, ArrowUp, Play, Power, ScrollText } from "lucide-react"
+import { ArrowDown, Route, ArrowUp, Play, Power, RotateCw, ScrollText } from "lucide-react"
 import { bytes, type LocalTunnel, type Network, type State } from "../api"
 import { EmptyState } from "../empty-state"
 import { usePreferences } from "../preferences"
@@ -15,12 +15,13 @@ interface Props {
   onOverview: () => void // 前往概览启动服务
   onLogs: (name: string) => void // 查看隧道日志
   onToggle: (id: number, enabled: boolean) => Promise<void> // 仅操作选中的隧道
+  onRestart: (tunnel: LocalTunnel) => Promise<void> // 重启本机隧道
 }
 
 // 顺序对应启动器 Tunnel.State
 const states = ["已停止", "启动中", "运行中", "停止中", "启动失败"]
 
-export function LocalTunnels({ state, tunnels, nodes, busy, onToggle, onOverview, onLogs }: Props) {
+export function LocalTunnels({ state, tunnels, nodes, busy, onToggle, onRestart, onOverview, onLogs }: Props) {
   const { doubleStart } = usePreferences()
   const lastStart = useRef<{ id: number, time: number } | null>(null)
 
@@ -57,6 +58,10 @@ export function LocalTunnels({ state, tunnels, nodes, busy, onToggle, onOverview
             <span className={t.state === 2 ? "online" : t.state === 4 ? "failed" : "muted"}><i className="dot"/>{states[t.state] ?? "未知"}</span>
             <div className="actions">
               <Button className="icon-button" aria-label={"查看 " + t.name + " 日志"} title="查看隧道日志" onClick={() => onLogs(t.name)}><ScrollText size={15}/></Button>
+              {t.enabled && (t.state === 2 || t.state === 4) && <Button aria-label={"重启本机隧道 " + t.name + " #" + t.id}
+                disabled={busy} pendingAnnouncement="正在重启隧道" onClick={() => onRestart(t)}>
+                <RotateCw size={14}/>重启
+              </Button>}
               <Button className={t.enabled ? "stop" : "run"} aria-label={action + "本机隧道 " + t.name + " #" + t.id}
                 disabled={busy || t.state === 3} onClick={event => handleToggle(event, t)} data-agent-confirm={t.enabled ? undefined : "启动本机隧道并开启自启"}>
                 {t.enabled ? <Power size={14}/> : <Play size={14}/>}{action}

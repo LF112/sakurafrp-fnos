@@ -11,7 +11,6 @@ os_min_version        = 1.2.0401
 desktop_uidir         = ui
 desktop_applaunchname = dev.futi.sakurafrp.main
 micro_app             = true
-changelog             = 支持单独重启本机隧道，使用新包名 dev.futi.sakurafrp，旧版用户请通过加密备份迁移配置
 ctl_stop              = true
 checkport             = false
 disable_authorization_path = true

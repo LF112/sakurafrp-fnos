@@ -5,9 +5,9 @@
       "icon": "images/icon_{0}.png",
       "type": "iframe",
       "protocol": "",
-      "gatewayPrefix": "/app/dev.futi.sakurafrp",
+      "gatewayPrefix": "/app/dev-futi-sakurafrp",
       "gatewaySocket": "app.sock",
-      "url": "/app/dev.futi.sakurafrp",
+      "url": "/app/dev-futi-sakurafrp",
       "allUsers": false
     }
   }

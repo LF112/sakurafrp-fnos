@@ -1,6 +1,6 @@
 import useSWR from "swr"
 import useSWRMutation from "swr/mutation"
-import { name } from "../../package.json"
+import { gatewayPrefix } from "../gateway"
 
 export interface State {
   pid: number // 启动器进程，停止时为 0
@@ -207,7 +207,7 @@ async function read<T>(path: string, data?: object): Promise<T> {
  * @param body 管理操作的表单数据
  */
 async function request(path: string, body?: object) {
-  const response = await fetch("/app/" + name + "/api/" + path, body && {
+  const response = await fetch(gatewayPrefix + "/api/" + path, body && {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
